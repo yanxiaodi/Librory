@@ -78,6 +78,60 @@ public sealed class MemberAccessTests
         Assert.Equal(1, await db.Members.CountAsync(x => x.IsActive && x.Role == MemberRole.Admin));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_admin_removed_while_waiting_for_the_family_lock_cannot_finish_the_change(bool deactivate)
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        using var removedClient = CreateClient(factory);
+        await LoginAsync(client, "Remaining");
+        var removed = await LoginAsync(removedClient, "Removed");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LibroryDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM librory.families WHERE \"Id\" = {removed.FamilyId} FOR UPDATE");
+        var family = await db.Families.Include(x => x.Members).SingleAsync(x => x.Id == removed.FamilyId);
+        var member = family.Members.Single(x => x.Id == removed.MemberId);
+        if (deactivate) family.DeactivateMember(member); else family.ChangeMemberRole(member, MemberRole.Member);
+        await db.SaveChangesAsync();
+
+        // The removal is not committed yet, so the request passes the sign-in check and then waits for the lock.
+        var path = $"/api/family/current/members/{removed.MemberId}";
+        var pending = deactivate
+            ? removedClient.PostAsync($"{path}/reactivate", content: null)
+            : removedClient.PatchAsJsonAsync(path, new { role = MemberRole.Admin });
+        await WaitForBlockedLockAsync(factory);
+        await transaction.CommitAsync();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await pending).StatusCode);
+        var stored = await db.Members.AsNoTracking().SingleAsync(x => x.Id == removed.MemberId);
+        Assert.Equal(!deactivate, stored.IsActive);
+        Assert.Equal(deactivate ? MemberRole.Admin : MemberRole.Member, stored.Role);
+    }
+
+    private static async Task WaitForBlockedLockAsync(ApiFactory factory)
+    {
+        // PostgreSQL caches pg_stat_activity inside a transaction, so this needs its own connection.
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LibroryDbContext>();
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            var blocked = await db.Database
+                .SqlQuery<int>($"""
+                    SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    """)
+                .SingleAsync();
+            if (blocked > 0) return;
+            await Task.Delay(50);
+        }
+
+        Assert.Fail("The request never waited for the family lock.");
+    }
+
     private static HttpClient CreateClient(ApiFactory factory) =>
         factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
 

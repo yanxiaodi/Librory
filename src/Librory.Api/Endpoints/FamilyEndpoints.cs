@@ -137,10 +137,11 @@ internal static class FamilyEndpoints
     {
         var current = accessor.Current;
         if (current is null) return Results.Unauthorized();
-        var authorization = await RequireActiveAdminAsync(db, current, ct);
-        if (authorization is not null) return authorization;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var family = await LockFamilyWithMembersAsync(db, current.FamilyId, ct);
+        // Check after the lock: the caller may have lost the admin role while waiting for it.
+        var authorization = await RequireActiveAdminAsync(db, current, ct);
+        if (authorization is not null) return authorization;
         var member = family?.Members.SingleOrDefault(x => x.Id == memberId);
         if (family is null || member is null) return Results.NotFound();
         if (request.DisplayName is not null) member.DisplayName = request.DisplayName.Trim();
@@ -162,10 +163,11 @@ internal static class FamilyEndpoints
     {
         var current = accessor.Current;
         if (current is null) return Results.Unauthorized();
-        var authorization = await RequireActiveAdminAsync(db, current, ct);
-        if (authorization is not null) return authorization;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var family = await LockFamilyWithMembersAsync(db, current.FamilyId, ct);
+        // Check after the lock: the caller may have lost the admin role while waiting for it.
+        var authorization = await RequireActiveAdminAsync(db, current, ct);
+        if (authorization is not null) return authorization;
         var member = family?.Members.SingleOrDefault(x => x.Id == memberId);
         if (family is null || member is null) return Results.NotFound();
         try
