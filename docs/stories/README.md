@@ -89,6 +89,14 @@ This directory contains the standalone story documents for Librory.
 - [Design: MAF-Driven Book Recognition Workflow](story-18-vision-candidate-extraction-design.md)
 - [Implementation: MAF-Driven Book Recognition Workflow](story-18-vision-candidate-extraction-implementation.md)
 
+### Story 20
+
+- [Design: Family Library Browser](story-20-family-library-browser-design.md)
+
+### Story 21
+
+- [Design: Personalized Scan Recommendations](story-21-personalized-recommendations-design.md)
+
 ## Notes
 
 - The backend story map remains the numbered implementation overview.

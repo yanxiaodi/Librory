@@ -4,6 +4,8 @@
 
 | Story | Title | Status | Code evidence | What is still missing |
 | --- | --- | --- | --- | --- |
+| 20 | Family Library Browser | Designed | Purchases are saved as `BookCopy` records | No list, search, or detail screen; covers are not saved; home numbers are fixed at zero |
+| 21 | Personalized Scan Recommendations | Designed | Profiles, target member, and a nullable `RecommendationScore` are present | Nothing calculates a score or reasons |
 | 07 | Wishlist | API done | Wishlist domain, API, and tests are present | No wishlist screens in the web app |
 | 08 | Localization-Aware Shaping | Domain only | `LocalizedText` is used for work summaries and edition subtitles | No localized API output, and the web UI is English only |
 
