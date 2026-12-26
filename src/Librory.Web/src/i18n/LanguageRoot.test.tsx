@@ -81,7 +81,7 @@ describe('LanguageRoot', () => {
 
   it('writes dates in the chosen language', () => {
     const date = '2026-12-26T12:00:00Z'
-    expect(formatDate(PreferredLanguage.Chinese, date, { dateStyle: 'medium' })).toBe('2026年12月26日')
-    expect(formatDate(PreferredLanguage.English, date, { dateStyle: 'medium' })).toBe('Dec 26, 2026')
+    expect(formatDate(PreferredLanguage.Chinese, date, { dateStyle: 'medium', timeZone: 'UTC' })).toBe('2026年12月26日')
+    expect(formatDate(PreferredLanguage.English, date, { dateStyle: 'medium', timeZone: 'UTC' })).toBe('Dec 26, 2026')
   })
 })
