@@ -295,3 +295,5 @@ Use these files as the canonical references for MVP implementation:
 - [Story 15: Recommendation Profile Web](stories/story-15-recommendation-profile-web-design.md)
 - [Story 16: Scan Recommendation Context](stories/story-16-scan-recommendation-context-design.md)
 - [Story 16: Scan Context Web](stories/story-16-scan-context-web-design.md)
+- [Story 20: Family Library Browser](stories/story-20-family-library-browser-design.md)
+- [Story 21: Personalized Scan Recommendations](stories/story-21-personalized-recommendations-design.md)
