@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { RecommendationStatus } from '@/lib/apiEnums'
 import { getScanRecommendations, startScanRecommendations, type CandidateRecommendation } from '@/lib/recommendationsApi'
-import type { ScanSessionResponse } from '@/lib/scansApi'
+import type { ScanCandidateResponse, ScanSessionResponse } from '@/lib/scansApi'
 
 const POLL_INTERVAL_MS = 1500
 
@@ -11,23 +11,30 @@ export type ScanRecommendations = {
   retry: () => void
 }
 
+/** The book data that recommendations depend on. Buying a book does not change it. */
+const bookVersion = (candidate: ScanCandidateResponse) =>
+  JSON.stringify([candidate.author, candidate.detectedLanguage, candidate.metadataSnapshot?.matches[0]])
+
+type VersionedResult = { version: string | undefined; result: CandidateRecommendation }
+
+type RecommendationState = {
+  scanSessionId: string
+  status: RecommendationStatus
+  results: VersionedResult[]
+}
+
 /** Starts recommendations when a scan opens or one of its books changes, and follows them until they are ready. */
 export function useScanRecommendations(session: ScanSessionResponse | null): ScanRecommendations | null {
   const scanSessionId = session?.scanSessionId
-  const [state, setState] = React.useState<Omit<ScanRecommendations, 'retry'> & { scanSessionId: string } | null>(null)
+  const [state, setState] = React.useState<RecommendationState | null>(null)
   const [attempt, setAttempt] = React.useState(0)
 
-  // The book data that recommendations depend on. Buying a book does not change it.
-  const books = JSON.stringify(session?.candidates.map(candidate => [
-    candidate.id,
-    candidate.author,
-    candidate.detectedLanguage,
-    candidate.metadataSnapshot?.matches[0],
-  ]))
+  const books = JSON.stringify(session?.candidates.map(candidate => [candidate.id, bookVersion(candidate)]) ?? [])
 
   React.useEffect(() => {
     if (!scanSessionId) return
 
+    const versions = new Map(JSON.parse(books) as Array<[string, string]>)
     let cancelled = false
     let timer: number | undefined
 
@@ -42,7 +49,7 @@ export function useScanRecommendations(session: ScanSessionResponse | null): Sca
         setState({
           scanSessionId,
           status: running ? RecommendationStatus.Running : response.status,
-          byCandidateId: new Map(response.results.map(result => [result.candidateId, result])),
+          results: response.results.map(result => ({ version: versions.get(result.candidateId), result })),
         })
         if (running) {
           timer = window.setTimeout(
@@ -55,7 +62,7 @@ export function useScanRecommendations(session: ScanSessionResponse | null): Sca
         setState(current => ({
           scanSessionId,
           status: RecommendationStatus.Failed,
-          byCandidateId: current?.scanSessionId === scanSessionId ? current.byCandidateId : new Map(),
+          results: current?.scanSessionId === scanSessionId ? current.results : [],
         }))
       }
     }
@@ -70,5 +77,13 @@ export function useScanRecommendations(session: ScanSessionResponse | null): Sca
 
   const retry = React.useCallback(() => setAttempt(current => current + 1), [])
 
-  return state && state.scanSessionId === scanSessionId ? { ...state, retry } : null
+  const byCandidateId = React.useMemo(() => {
+    // Leave out results for a book that has changed since, even when the refresh is still running or has failed.
+    const versions = new Map(JSON.parse(books) as Array<[string, string]>)
+    return new Map((state?.results ?? [])
+      .filter(({ version, result }) => version !== undefined && version === versions.get(result.candidateId))
+      .map(({ result }) => [result.candidateId, result]))
+  }, [state, books])
+
+  return state && state.scanSessionId === scanSessionId ? { status: state.status, byCandidateId, retry } : null
 }

@@ -371,6 +371,7 @@ export const en = {
     setUp: 'Set up preferences',
     notAllowed: (name: string) => `${name || 'This member'} does not share reading preferences, so fit is not shown.`,
     sort: 'Best match first',
+    otherMatch: 'Fit is only checked for the first metadata match.',
     noSignal: 'No link to the reading preferences found.',
     strengths: recommendationStrengths,
     reasons: recommendationReasons,

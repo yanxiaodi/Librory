@@ -145,9 +145,14 @@ export function BookRecognitionResults({
     onCandidatesChange?.(current => current.filter(candidate => candidate.candidateId !== candidateId))
   }
 
+  // Recommendations are calculated for the first metadata match.
+  const describesSelectedBook = (candidateId: string) =>
+    !metadataSearchRequiredByCandidateId[candidateId] && (selectedMatchByCandidateId[candidateId] ?? 0) === 0
+
   // Sorts once, so that books do not move while the person is editing or buying.
   const sortByBestMatch = () => {
-    const score = (candidateId: string) => recommendations?.byCandidateId.get(candidateId)?.score ?? UNSCORED_SORT_VALUE
+    const score = (candidateId: string) =>
+      (describesSelectedBook(candidateId) ? recommendations?.byCandidateId.get(candidateId)?.score : null) ?? UNSCORED_SORT_VALUE
     onCandidatesChange?.(current => [...current].sort((a, b) => score(b.candidateId) - score(a.candidateId)))
   }
 
@@ -373,7 +378,13 @@ export function BookRecognitionResults({
                       {t.results.remove}
                     </Button>
                   </div>
-                  {recommendation && !metadataSearchRequired && purchaseState !== 'purchased' ? <CandidateFit recommendation={recommendation} /> : null}
+                  {recommendation && purchaseState !== 'purchased'
+                    ? describesSelectedBook(candidate.candidateId)
+                      ? <CandidateFit recommendation={recommendation} />
+                      : selectedMatchIndex > 0
+                        ? <p className="mt-2 text-sm text-[var(--text-secondary)]">{t.recommendations.otherMatch}</p>
+                        : null
+                    : null}
                   <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.results.evidence(candidate.evidenceText)}</p>
                   {persisted?.duplicateMessage || persisted?.isAlreadyOwned ? (
                     <div className="mt-2 rounded-[var(--radius-md)] border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3 text-sm text-[var(--text-secondary)]">

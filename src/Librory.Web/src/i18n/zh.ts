@@ -359,6 +359,7 @@ export const zh: Messages = {
     setUp: '填写偏好',
     notAllowed: name => `${name ? `${name} ` : '该成员'}没有共享阅读偏好，因此不显示是否合适。`,
     sort: '最合适的排在前面',
+    otherMatch: '只会判断第一条匹配的图书信息是否合适。',
     noSignal: '没有发现与阅读偏好相关的信息。',
     strengths: {
       [RecommendationStrength.Weak]: '不太合适',

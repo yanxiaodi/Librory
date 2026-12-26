@@ -105,7 +105,7 @@ supply a score, and nothing used them.
 - Show a strength label (strong, possible, or weak) with one or two reasons, not a bare number.
 - Show "Checking fit for ..." while the job runs, and keep every other action usable.
 - Never reorder the list automatically. "Best match first" sorts once when the user selects it.
-- Hide a book's result while its title is being corrected.
+- Hide a book's result while its title is being corrected, and when another metadata match is selected.
 
 ## Testing
 

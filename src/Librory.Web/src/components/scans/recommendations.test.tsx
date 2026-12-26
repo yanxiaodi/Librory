@@ -63,9 +63,9 @@ function stubResponses(...responses: Array<ScanRecommendationsResponse | Error>)
   return requests
 }
 
-function Page({ scan = session }: { scan?: ScanSessionResponse }) {
+function Page({ scan = session, initialCandidates = job.candidates }: { scan?: ScanSessionResponse; initialCandidates?: BookRecognitionJobResponse['candidates'] }) {
   const recommendations = useScanRecommendations(scan)
-  const [candidates, setCandidates] = React.useState(job.candidates)
+  const [candidates, setCandidates] = React.useState(initialCandidates)
   return (
     <BookRecognitionResults
       job={job}
@@ -149,6 +149,42 @@ describe('scan recommendations', () => {
 
     await user.type(screen.getAllByLabelText('Search text')[2], '!')
 
+    expect(screen.queryByText('Strong match')).not.toBeInTheDocument()
+    expect(screen.getByText('Weak match')).toBeVisible()
+  })
+
+  it('hides the result when another metadata match is selected', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    stubResponses(ready)
+    const match = (title: string) => ({
+      source: 'GoogleBooks', sourceId: title, title, subtitle: null, authors: [], publisher: null, publishedDate: null, language: null,
+      description: null, isbn10: null, isbn13: null, thumbnailUrl: null, infoUrl: null,
+    })
+    const candidates = job.candidates.map(candidate =>
+      candidate.candidateId === 'strong' ? { ...candidate, metadataMatches: [match('First'), match('Second')] } : candidate)
+    render(<Page initialCandidates={candidates} />, { wrapper: MemoryRouter })
+    await screen.findByText('Strong match')
+
+    await user.selectOptions(screen.getByLabelText('Metadata match'), '1')
+    expect(screen.queryByText('Strong match')).not.toBeInTheDocument()
+    expect(screen.getByText('Fit is only checked for the first metadata match.')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Best match first' }))
+    expect(titles()).toEqual(['Unknown book', 'Strong book', 'Weak book'])
+
+    await user.selectOptions(screen.getByLabelText('Metadata match'), '0')
+    expect(screen.getByText('Strong match')).toBeVisible()
+  })
+
+  it('drops the result of a changed book when the refresh fails', async () => {
+    stubResponses(ready, new Error('offline'))
+    const { rerender } = renderPage()
+    await screen.findByText('Strong match')
+
+    rerender(<Page scan={{ ...session, candidates: session.candidates.map(candidate => candidate.id === 'strong' ? { ...candidate, author: 'Someone new' } : candidate) }} />)
+
+    expect(screen.queryByText('Strong match')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible()
     expect(screen.queryByText('Strong match')).not.toBeInTheDocument()
     expect(screen.getByText('Weak match')).toBeVisible()
   })
