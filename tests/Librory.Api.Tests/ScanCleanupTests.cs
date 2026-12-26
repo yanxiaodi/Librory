@@ -49,6 +49,43 @@ public sealed class ScanCleanupTests
     }
 
     [Fact]
+    public async Task Cleanup_keeps_files_outside_the_scan_storage_folder()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = factory.CreateClient();
+        (await client.PostAsync("/dev/bootstrap", content: null)).EnsureSuccessStatusCode();
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LibroryDbContext>();
+        var cleanup = scope.ServiceProvider.GetRequiredService<IScanSessionCleanupService>();
+        var storageRoot = scope.ServiceProvider.GetRequiredService<LocalScanPhotoStorage>().RootDirectory;
+
+        var outsidePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.jpg");
+        await File.WriteAllBytesAsync(outsidePath, [0x01]);
+        try
+        {
+            var family = await db.Families.SingleAsync();
+            foreach (var path in new[] { outsidePath, Path.Combine(storageRoot, Path.GetRelativePath(storageRoot, outsidePath)) })
+            {
+                var session = ScanSession.Create(family, path, TimeSpan.FromMinutes(1));
+                db.ScanSessions.Add(session);
+                db.Entry(session).Property(x => x.ExpiresAt).CurrentValue = DateTimeOffset.UtcNow.AddDays(-1);
+            }
+            await db.SaveChangesAsync();
+
+            var deleted = await cleanup.DeleteExpiredTemporaryScanDataAsync(DateTimeOffset.UtcNow, CancellationToken.None);
+
+            Assert.Equal(2, deleted);
+            Assert.Empty(await db.ScanSessions.ToListAsync());
+            Assert.True(File.Exists(outsidePath));
+        }
+        finally
+        {
+            File.Delete(outsidePath);
+        }
+    }
+
+    [Fact]
     public async Task Cleanup_hosted_service_is_registered_in_the_api_container()
     {
         await using var factory = await ApiFactory.CreateAsync();

@@ -142,6 +142,51 @@ public sealed class Family
         return member;
     }
 
+    public void ChangeMemberRole(Member member, MemberRole role)
+    {
+        RequireOwnMember(member);
+
+        if (role != MemberRole.Admin)
+        {
+            RequireAnotherActiveAdmin(member);
+        }
+
+        member.Role = role;
+    }
+
+    public void DeactivateMember(Member member)
+    {
+        RequireOwnMember(member);
+        RequireAnotherActiveAdmin(member);
+
+        member.Deactivate();
+    }
+
+    private void RequireOwnMember(Member member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+
+        if (member.FamilyId != Id)
+        {
+            throw new InvalidOperationException("Member must belong to this family.");
+        }
+    }
+
+    private void RequireAnotherActiveAdmin(Member member)
+    {
+        if (!IsActiveAdmin(member))
+        {
+            return;
+        }
+
+        if (!Members.Any(other => other.Id != member.Id && IsActiveAdmin(other)))
+        {
+            throw new LastActiveAdminException();
+        }
+    }
+
+    private static bool IsActiveAdmin(Member member) => member.IsActive && member.Role == MemberRole.Admin;
+
     public ScanSession StartScanSession(string shelfPhotoPath, TimeSpan? retentionWindow = null)
     {
         var session = ScanSession.Create(this, shelfPhotoPath, retentionWindow);

@@ -6,7 +6,7 @@ public sealed class Member
     public Guid FamilyId { get; private set; }
     public Guid? UserAccountId { get; private set; }
     public string DisplayName { get; set; } = string.Empty;
-    public MemberRole Role { get; set; } = MemberRole.Member;
+    public MemberRole Role { get; internal set; } = MemberRole.Member;
     public PreferredLanguage PreferredLanguage { get; set; } = PreferredLanguage.English;
     public bool IsActive { get; private set; } = true;
     public UserAccount? UserAccount { get; private set; }

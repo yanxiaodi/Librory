@@ -137,14 +137,25 @@ internal static class FamilyEndpoints
     {
         var current = accessor.Current;
         if (current is null) return Results.Unauthorized();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var family = await LockFamilyWithMembersAsync(db, current.FamilyId, ct);
+        // Check after the lock: the caller may have lost the admin role while waiting for it.
         var authorization = await RequireActiveAdminAsync(db, current, ct);
         if (authorization is not null) return authorization;
-        var member = await db.Members.SingleOrDefaultAsync(x => x.Id == memberId && x.FamilyId == current.FamilyId, ct);
-        if (member is null) return Results.NotFound();
+        var member = family?.Members.SingleOrDefault(x => x.Id == memberId);
+        if (family is null || member is null) return Results.NotFound();
         if (request.DisplayName is not null) member.DisplayName = request.DisplayName.Trim();
         if (request.PreferredLanguage is not null) member.PreferredLanguage = request.PreferredLanguage.Value;
-        if (request.Role is not null) member.Role = request.Role.Value;
+        try
+        {
+            if (request.Role is not null) family.ChangeMemberRole(member, request.Role.Value);
+        }
+        catch (LastActiveAdminException exception)
+        {
+            return LastActiveAdminConflict(exception);
+        }
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return Results.Ok(new FamilyMemberResponse(member.Id, member.DisplayName, member.Role, member.PreferredLanguage, member.IsActive, member.UserAccountId is not null));
     }
 
@@ -152,14 +163,35 @@ internal static class FamilyEndpoints
     {
         var current = accessor.Current;
         if (current is null) return Results.Unauthorized();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var family = await LockFamilyWithMembersAsync(db, current.FamilyId, ct);
+        // Check after the lock: the caller may have lost the admin role while waiting for it.
         var authorization = await RequireActiveAdminAsync(db, current, ct);
         if (authorization is not null) return authorization;
-        var member = await db.Members.SingleOrDefaultAsync(x => x.Id == memberId && x.FamilyId == current.FamilyId, ct);
-        if (member is null) return Results.NotFound();
-        if (active) member.Reactivate(); else member.Deactivate();
+        var member = family?.Members.SingleOrDefault(x => x.Id == memberId);
+        if (family is null || member is null) return Results.NotFound();
+        try
+        {
+            if (active) member.Reactivate(); else family.DeactivateMember(member);
+        }
+        catch (LastActiveAdminException exception)
+        {
+            return LastActiveAdminConflict(exception);
+        }
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return Results.Ok(new FamilyMemberResponse(member.Id, member.DisplayName, member.Role, member.PreferredLanguage, member.IsActive, member.UserAccountId is not null));
     }
+
+    // Locks the family row so that two admins cannot remove each other at the same time and leave no admin.
+    private static async Task<Family?> LockFamilyWithMembersAsync(LibroryDbContext db, Guid familyId, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM librory.families WHERE \"Id\" = {familyId} FOR UPDATE", ct);
+        return await db.Families.Include(x => x.Members).SingleOrDefaultAsync(x => x.Id == familyId, ct);
+    }
+
+    private static IResult LastActiveAdminConflict(LastActiveAdminException exception) =>
+        Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status409Conflict);
 
     private static async Task<Guid?> ResolveAccountIdAsync(LibroryDbContext db, CurrentFamilyContext current, CancellationToken ct)
     {

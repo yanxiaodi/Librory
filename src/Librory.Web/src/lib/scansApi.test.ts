@@ -8,7 +8,7 @@ afterEach(() => {
 describe('scansApi', () => {
   it('creates a scan session with its target and candidates', async () => {
     const input: CreateScanSessionRequest = {
-      shelfPhotoPath: '/tmp/Librory/scan-uploads/shelf.jpg',
+      recognitionJobId: 'job-1',
       targetMemberId: 'member-2',
       candidates: [{
         displayTitle: 'Dune',
@@ -21,7 +21,7 @@ describe('scansApi', () => {
     const responseBody = {
       scanSessionId: 'scan-1',
       familyId: 'family-1',
-      shelfPhotoPath: input.shelfPhotoPath,
+      shelfPhotoPath: '/tmp/Librory/scan-uploads/shelf.jpg',
       candidates: [],
       expiresAt: '2026-08-08T00:00:00Z',
       targetMemberId: 'member-2',
@@ -47,7 +47,7 @@ describe('scansApi', () => {
   it('throws when scan session creation fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 400 })))
 
-    await expect(createScanSession({ shelfPhotoPath: '/tmp/shelf.jpg' })).rejects.toThrow('Scan session creation failed (400).')
+    await expect(createScanSession({ recognitionJobId: 'job-1' })).rejects.toThrow('Scan session creation failed (400).')
   })
 
   it('returns null when no latest scan session exists', async () => {

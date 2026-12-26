@@ -1,4 +1,5 @@
 using Librory.Application.Scanning;
+using Librory.Application.Families;
 using Librory.Application.Identity;
 using Librory.Application.Intake;
 using Librory.Application.Metadata;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.AddHostedService<ScanCleanupHostedService>();
         services.AddHostedService<BookRecognitionJobProcessorHostedService>();
         services.AddScoped<IExternalLoginService, ExternalLoginService>();
+        services.AddScoped<IActiveMembershipReader, ActiveMembershipReader>();
 
         return services;
     }

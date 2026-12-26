@@ -324,7 +324,7 @@ export function ScansPage() {
       const candidatesToPersist = initialCandidates
         ?? (reviewedCandidatesInitialized ? reviewedCandidates : completedJob.candidates)
       const response = await createScanSession({
-        shelfPhotoPath: completedJob.sourcePhotoPath,
+        recognitionJobId: completedJob.jobId,
         targetMemberId: activeTargetMemberIdRef.current,
         candidates: candidatesToPersist.map(candidate => ({
           displayTitle: candidate.displayTitle,

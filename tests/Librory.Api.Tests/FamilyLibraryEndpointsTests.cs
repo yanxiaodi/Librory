@@ -108,19 +108,21 @@ public sealed class FamilyLibraryEndpointsTests
         await SeedAsync(factory, other, new SeedBook("Dune", null));
         var alice = await LoginAsync(client, "Summary Family", "Alice");
         await SeedAsync(factory, alice, new SeedBook("Matilda", null), new SeedBook("The BFG", null));
+        var sessionIds = new List<Guid>();
         for (var index = 0; index < 2; index++)
         {
             var created = await client.PostAsJsonAsync(
                 "/api/family/current/scan-sessions",
-                new CreateScanSessionRequest($"shelf-{index}.jpg", Candidates: [new CreateScanCandidateRequest("Matilda", "High")]));
+                new CreateScanSessionRequest(await client.UploadRecognitionPhotoAsync(), Candidates: [new CreateScanCandidateRequest("Matilda", "High")]));
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            sessionIds.Add((await created.Content.ReadFromJsonAsync<ScanSessionResponse>())!.ScanSessionId);
         }
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<LibroryDbContext>();
             await db.ScanSessions
-                .Where(x => x.FamilyId == alice.FamilyId && x.ShelfPhotoPath.EndsWith("shelf-0.jpg"))
+                .Where(x => x.Id == sessionIds[0])
                 .ExecuteUpdateAsync(update => update.SetProperty(x => x.ExpiresAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
         }
 
@@ -141,7 +143,7 @@ public sealed class FamilyLibraryEndpointsTests
         var sessionResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates: [new CreateScanCandidateRequest("Matilda", "High", MetadataMatches: [metadata])]));
         var session = await sessionResponse.Content.ReadFromJsonAsync<ScanSessionResponse>();
         var candidate = Assert.Single(session!.Candidates);
