@@ -14,13 +14,17 @@ namespace Librory.Api.Endpoints;
 
 internal static class AuthEndpoints
 {
+    // Stored in the protected OAuth state, and copied by the framework into the protected external cookie.
+    private const string ProviderItem = "librory.provider";
+    private const string LinkAccountItem = "librory.link_account_id";
+
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
 
         var auth = app.MapGroup("/auth");
 
-        auth.MapGet("/google/start", async (HttpContext context) => await StartAsync(context, "Google", "/auth/google/callback"))
+        auth.MapGet("/google/start", async (HttpContext context) => await StartAsync(context, ExternalIdentityProvider.Google, "/auth/google/callback"))
             .AllowAnonymous()
             .WithTags("Authentication")
             .WithName("AuthGoogleStart");
@@ -30,7 +34,7 @@ internal static class AuthEndpoints
             .WithTags("Authentication")
             .WithName("AuthGoogleCallback");
 
-        auth.MapGet("/microsoft/start", async (HttpContext context) => await StartAsync(context, "Microsoft", "/auth/microsoft/callback"))
+        auth.MapGet("/microsoft/start", async (HttpContext context) => await StartAsync(context, ExternalIdentityProvider.Microsoft, "/auth/microsoft/callback"))
             .AllowAnonymous()
             .WithTags("Authentication")
             .WithName("AuthMicrosoftStart");
@@ -40,23 +44,23 @@ internal static class AuthEndpoints
             .WithTags("Authentication")
             .WithName("AuthMicrosoftCallback");
 
-        auth.MapGet("/google/link", async (HttpContext context) => await StartAsync(context, "Google", "/auth/google/link/callback"))
+        auth.MapGet("/google/link", async (HttpContext context) => await StartLinkAsync(context, ExternalIdentityProvider.Google, "/auth/google/link/callback"))
             .RequireAuthorization()
             .WithTags("Authentication")
             .WithName("AuthGoogleLink");
 
         auth.MapGet("/google/link/callback", async (HttpContext context) => await HandleLinkCallbackAsync(context, ExternalIdentityProvider.Google))
-            .RequireAuthorization()
+            .AllowAnonymous()
             .WithTags("Authentication")
             .WithName("AuthGoogleLinkCallback");
 
-        auth.MapGet("/microsoft/link", async (HttpContext context) => await StartAsync(context, "Microsoft", "/auth/microsoft/link/callback"))
+        auth.MapGet("/microsoft/link", async (HttpContext context) => await StartLinkAsync(context, ExternalIdentityProvider.Microsoft, "/auth/microsoft/link/callback"))
             .RequireAuthorization()
             .WithTags("Authentication")
             .WithName("AuthMicrosoftLink");
 
         auth.MapGet("/microsoft/link/callback", async (HttpContext context) => await HandleLinkCallbackAsync(context, ExternalIdentityProvider.Microsoft))
-            .RequireAuthorization()
+            .AllowAnonymous()
             .WithTags("Authentication")
             .WithName("AuthMicrosoftLinkCallback");
 
@@ -76,13 +80,57 @@ internal static class AuthEndpoints
         return app;
     }
 
-    private static async Task StartAsync(HttpContext context, string scheme, string redirectUri)
+    private static async Task StartLinkAsync(HttpContext context, ExternalIdentityProvider provider, string redirectUri)
+    {
+        if (GetCurrentAccountId(context) is not Guid accountId)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        await StartAsync(context, provider, redirectUri, accountId);
+    }
+
+    private static async Task StartAsync(
+        HttpContext context,
+        ExternalIdentityProvider provider,
+        string redirectUri,
+        Guid? linkAccountId = null)
     {
         var returnUrl = GetSafeReturnUrl(context.Request.Query["returnUrl"]);
-        await context.ChallengeAsync(scheme, new AuthenticationProperties
+        var properties = new AuthenticationProperties
         {
             RedirectUri = $"{redirectUri}?returnUrl={Uri.EscapeDataString(returnUrl)}",
-        });
+        };
+        properties.Items[ProviderItem] = provider.ToString();
+        if (linkAccountId is not null)
+        {
+            properties.Items[LinkAccountItem] = linkAccountId.Value.ToString();
+        }
+
+        await context.ChallengeAsync(provider.ToString(), properties);
+    }
+
+    private static Guid? GetCurrentAccountId(HttpContext context)
+    {
+        var accountId = context.RequestServices.GetRequiredService<ICurrentFamilyContextAccessor>().Current?.AccountId;
+        return accountId == Guid.Empty ? null : accountId;
+    }
+
+    private static bool IsExpectedFlow(
+        AuthenticationProperties? properties,
+        ExternalIdentityProvider provider,
+        Guid? linkAccountId)
+    {
+        if (properties is null
+            || !properties.Items.TryGetValue(ProviderItem, out var startedProvider)
+            || startedProvider != provider.ToString())
+        {
+            return false;
+        }
+
+        properties.Items.TryGetValue(LinkAccountItem, out var startedAccountId);
+        return startedAccountId == linkAccountId?.ToString();
     }
 
     private static async Task HandleCallbackAsync(HttpContext context, ExternalIdentityProvider provider)
@@ -114,7 +162,8 @@ internal static class AuthEndpoints
             context.Response.Redirect(exception.Reason switch
             {
                 ExternalLoginRejection.EmailInUse => "/login?error=email_in_use",
-                _ => "/login?error=no_active_family",
+                ExternalLoginRejection.NoActiveFamily => "/login?error=no_active_family",
+                _ => "/login?error=sign_in_failed",
             });
         }
         catch (Exception exception)
@@ -127,8 +176,7 @@ internal static class AuthEndpoints
 
     private static async Task HandleLinkCallbackAsync(HttpContext context, ExternalIdentityProvider provider)
     {
-        var accountId = context.RequestServices.GetRequiredService<ICurrentFamilyContextAccessor>().Current?.AccountId;
-        if (accountId is null || accountId == Guid.Empty)
+        if (GetCurrentAccountId(context) is not Guid accountId)
         {
             await context.SignOutAsync("External");
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -138,7 +186,7 @@ internal static class AuthEndpoints
         string outcome;
         try
         {
-            var loginRequest = await ResolveLoginRequestAsync(context, provider);
+            var loginRequest = await ResolveLoginRequestAsync(context, provider, accountId);
             if (loginRequest is null)
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -146,11 +194,15 @@ internal static class AuthEndpoints
             }
 
             var loginService = context.RequestServices.GetRequiredService<IExternalLoginService>();
-            outcome = await loginService.LinkAsync(accountId.Value, loginRequest, context.RequestAborted) switch
+            outcome = await loginService.LinkAsync(accountId, loginRequest, context.RequestAborted) switch
             {
                 ExternalIdentityLinkResult.UsedByAnotherAccount => "in_use",
                 _ => "linked",
             };
+        }
+        catch (ExternalLoginRejectedException exception) when (exception.Reason == ExternalLoginRejection.UnexpectedFlow)
+        {
+            outcome = "account_changed";
         }
         catch (Exception exception) when (!context.RequestAborted.IsCancellationRequested)
         {
@@ -188,11 +240,17 @@ internal static class AuthEndpoints
 
     private static async Task<ExternalLoginRequest?> ResolveLoginRequestAsync(
         HttpContext context,
-        ExternalIdentityProvider provider)
+        ExternalIdentityProvider provider,
+        Guid? linkAccountId = null)
     {
         var external = await context.AuthenticateAsync("External");
         if (external.Succeeded && external.Principal is not null)
         {
+            if (!IsExpectedFlow(external.Properties, provider, linkAccountId))
+            {
+                throw new ExternalLoginRejectedException(ExternalLoginRejection.UnexpectedFlow);
+            }
+
             return BuildLoginRequest(provider, external.Principal);
         }
 

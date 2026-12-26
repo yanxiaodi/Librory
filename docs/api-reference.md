@@ -86,6 +86,8 @@ After the provider round trip, the API redirects to `/app/settings?signInMethod=
 
 - `linked`: the provider now signs in to this account.
 - `in_use`: the provider identity already belongs to another account. Nothing changes.
+- `account_changed`: the signed-in account, provider, or purpose does not match the flow that was started. Nothing
+  changes and the external cookie is cleared.
 - `failed`: anything else; the API logs the exception.
 
 ### `GET /api/account/sign-in-methods`

@@ -12,6 +12,7 @@ const providers = [
 
 const linkErrors: Record<string, string> = {
   in_use: 'That sign-in already belongs to another Librory account.',
+  account_changed: 'You switched accounts before finishing, so nothing was added. Please start again.',
   failed: 'The sign-in method could not be added. Please try again.',
 }
 
