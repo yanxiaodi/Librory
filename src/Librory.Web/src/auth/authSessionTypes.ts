@@ -1,4 +1,4 @@
-import type { MemberRole } from '@/lib/apiEnums'
+import type { MemberRole, PreferredLanguage } from '@/lib/apiEnums'
 
 export type AuthStatus = 'loading' | 'anonymous' | 'authenticated'
 
@@ -14,6 +14,7 @@ export type AuthUser = {
   displayName: string
   email?: string | null
   role?: MemberRole
+  preferredLanguage?: PreferredLanguage
 }
 
 export type AuthSession = {

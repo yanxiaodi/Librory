@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { BookRecognitionResults } from '@/components/scans/BookRecognitionResults'
 import { ShelfCameraCapture } from '@/components/scans/ShelfCameraCapture'
 import { useAuthSession } from '@/auth/AuthSessionContext'
+import { useLanguage } from '@/i18n/languageContext'
 import { MemberRole } from '@/lib/apiEnums'
 import { listMembers, type FamilyMember } from '@/lib/familyApi'
 import {
@@ -14,9 +15,10 @@ import {
   isRecognitionJobComplete,
   type BookRecognitionJobResponse,
 } from '@/lib/bookRecognitionApi'
-import { createScanSession, getLatestScanSession, updateScanCandidate, type ScanPurchaseResponse, type ScanSessionResponse } from '@/lib/scansApi'
+import { createScanSession, getLatestScanSession, MetadataNotSavedError, updateScanCandidate, type ScanPurchaseResponse, type ScanSessionResponse } from '@/lib/scansApi'
 
 type ScanState = 'idle' | 'compressing' | 'uploading' | 'polling' | 'ready' | 'error'
+type ScanError = { key: 'lookupFailed' | 'sessionExpired' | 'sessionFailed' | 'uploadFailed'; cause?: unknown }
 type PersistenceState = 'idle' | 'saving' | 'saved' | 'error'
 
 export function mergeScanSessionWithCurrentPurchases(
@@ -97,39 +99,6 @@ export function shouldApplyScanGeneration(requestGeneration: number, currentGene
   return requestGeneration === currentGeneration
 }
 
-const stateCopy: Record<ScanState, { title: string; description: string; tone: string }> = {
-  idle: {
-    title: 'Ready for a shelf photo',
-    description: 'Tap scan, take a photo, and the app will start an async recognition job.',
-    tone: 'text-[var(--text-secondary)]',
-  },
-  compressing: {
-    title: 'Preparing photo',
-    description: 'Optimizing the image for upload.',
-    tone: 'text-[var(--text-secondary)]',
-  },
-  uploading: {
-    title: 'Uploading photo',
-    description: 'Sending the image to the server now.',
-    tone: 'text-[var(--text-secondary)]',
-  },
-  polling: {
-    title: 'Polling recognition job',
-    description: 'The image is stored. The app is checking for recognized book titles.',
-    tone: 'text-[var(--text-secondary)]',
-  },
-  ready: {
-    title: 'Recognition complete',
-    description: 'Review the recognized titles and their metadata matches.',
-    tone: 'text-[var(--text-secondary)]',
-  },
-  error: {
-    title: 'Recognition failed',
-    description: 'Try the shelf photo again. The job did not complete successfully.',
-    tone: 'text-[var(--text-secondary)]',
-  },
-}
-
 function toDetectedLanguage(language: string | null) {
   if (language?.toLowerCase() === 'en') return 0
   if (language?.toLowerCase() === 'zh') return 1
@@ -140,12 +109,6 @@ function recognitionConfidenceLabel(rank: number): string {
   if (rank >= 800) return 'High'
   if (rank >= 600) return 'Medium'
   return 'Low'
-}
-
-function languageLabel(language: number | null) {
-  if (language === 0) return 'English'
-  if (language === 1) return 'Chinese'
-  return 'Unknown language'
 }
 
 export async function compressImageToJpeg(file: File): Promise<File> {
@@ -260,6 +223,7 @@ function writePendingJob(pending: PendingJob | null) {
 
 export function ScansPage() {
   const { family, user } = useAuthSession()
+  const { t } = useLanguage()
   const inputRef = React.useRef<HTMLInputElement>(null)
   const [state, setState] = React.useState<ScanState>('idle')
   const [fileName, setFileName] = React.useState<string | null>(null)
@@ -267,12 +231,11 @@ export function ScansPage() {
   const [allMembers, setAllMembers] = React.useState<FamilyMember[]>([])
   const [members, setMembers] = React.useState<FamilyMember[]>([])
   const [selectedMemberId, setSelectedMemberId] = React.useState(family?.memberId ?? '')
-  const [memberError, setMemberError] = React.useState<string | null>(null)
+  const [membersFailed, setMembersFailed] = React.useState(false)
   const [scanSession, setScanSession] = React.useState<ScanSessionResponse | null>(null)
   const [persistenceState, setPersistenceState] = React.useState<PersistenceState>('idle')
-  const [persistenceError, setPersistenceError] = React.useState<string | null>(null)
   const [reviewedCandidates, setReviewedCandidates] = React.useState<BookRecognitionJobResponse['candidates']>([])
-  const [uploadError, setUploadError] = React.useState<string | null>(null)
+  const [uploadError, setUploadError] = React.useState<ScanError | null>(null)
   const [reviewedCandidatesInitialized, setReviewedCandidatesInitialized] = React.useState(false)
   const [isCameraOpen, setIsCameraOpen] = React.useState(false)
   const pollTimerRef = React.useRef<number | null>(null)
@@ -296,10 +259,10 @@ export function ScansPage() {
           if (currentMemberId && eligible.some(member => member.memberId === currentMemberId)) return currentMemberId
           return eligible[0]?.memberId ?? ''
         })
-        setMemberError(null)
+        setMembersFailed(false)
       })
       .catch(() => {
-        setMemberError('Family members could not be loaded. Scanning will use the current member.')
+        setMembersFailed(true)
         setSelectedMemberId('')
       })
   }, [currentMemberId, isAdmin])
@@ -318,7 +281,6 @@ export function ScansPage() {
     if (activeJobIdRef.current !== completedJob.jobId) return
 
     setPersistenceState('saving')
-    setPersistenceError(null)
 
     try {
       const candidatesToPersist = initialCandidates
@@ -346,7 +308,6 @@ export function ScansPage() {
     } catch {
       if (activeJobIdRef.current !== completedJob.jobId) return
       setPersistenceState('error')
-      setPersistenceError('The scan results are ready, but the member context could not be saved.')
     }
   }, [reviewedCandidates, reviewedCandidatesInitialized])
 
@@ -379,7 +340,7 @@ export function ScansPage() {
         return
       }
 
-      setUploadError(error instanceof Error ? error.message : 'Book recognition job lookup failed.')
+      setUploadError({ key: 'lookupFailed', cause: error })
       setState('error')
       clearPollTimer()
       writePendingJob(null)
@@ -407,7 +368,7 @@ export function ScansPage() {
       .then(session => {
         if (!shouldApplyContinuation(cancelled, continuationGeneration, scanGenerationRef.current, activeJobIdRef.current)) return
         if (!session) {
-          setUploadError('The latest scan session has expired or is no longer available.')
+          setUploadError({ key: 'sessionExpired' })
           setState('error')
           return
         }
@@ -437,7 +398,7 @@ export function ScansPage() {
       })
       .catch(error => {
         if (cancelled) return
-        setUploadError(error instanceof Error ? error.message : 'The latest scan could not be loaded.')
+        setUploadError({ key: 'sessionFailed', cause: error })
         setState('error')
       })
 
@@ -471,7 +432,6 @@ export function ScansPage() {
     setReviewedCandidatesInitialized(false)
     setScanSession(null)
     setPersistenceState('idle')
-    setPersistenceError(null)
     activeJobIdRef.current = null
     activeTargetMemberIdRef.current = selectedMemberId || undefined
     writePendingJob(null)
@@ -511,7 +471,7 @@ export function ScansPage() {
       void schedulePoll(response.jobId)
     } catch (error) {
       if (!shouldApplyScanGeneration(generation, scanGenerationRef.current)) return
-      setUploadError(error instanceof Error ? error.message : 'Book recognition upload failed.')
+      setUploadError({ key: 'uploadFailed', cause: error })
       setState('error')
     } finally {
       void wakeLock?.release().catch(() => {})
@@ -540,7 +500,7 @@ export function ScansPage() {
       })
       setScanSession(current => current ? mergeScanSessionCandidate(current, sessionId, updated, persisted.id) : current)
     } catch {
-      throw new Error('Metadata matches were found, but the corrected candidate could not be saved.')
+      throw new MetadataNotSavedError()
     }
   }, [reviewedCandidates, scanSession])
 
@@ -568,13 +528,13 @@ export function ScansPage() {
     }
   }, [clearPollTimer])
 
-  const status = stateCopy[state]
+  const status = t.scans.states[state]
 
   return (
     <PageFrame
-      eyebrow="Scans"
-      title="Shelf recognition"
-      description="Take a shelf photo from your phone, upload it, and let recognition continue asynchronously."
+      eyebrow={t.navigation.scans}
+      title={t.scans.title}
+      description={t.scans.description}
     >
       <div className="grid gap-4">
         <Card>
@@ -583,14 +543,12 @@ export function ScansPage() {
               {state === 'uploading' ? <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.8} /> : <Camera className="h-5 w-5" strokeWidth={1.8} />}
               <CardTitle>{status.title}</CardTitle>
             </div>
-            <CardDescription className={status.tone}>
-              {status.description}
-            </CardDescription>
+            <CardDescription>{status.description}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             <div className="grid gap-2">
               <label className="text-sm font-semibold text-[var(--text-secondary)]" htmlFor="scan-target-member">
-                Scan for member
+                {t.scans.member}
               </label>
               <select
                 id="scan-target-member"
@@ -601,13 +559,13 @@ export function ScansPage() {
               >
                 {members.map(member => <option key={member.memberId} value={member.memberId}>{member.displayName}</option>)}
               </select>
-              {memberError ? <p className="text-sm leading-6 text-[var(--text-secondary)]">{memberError}</p> : null}
+              {membersFailed ? <p className="text-sm leading-6 text-[var(--text-secondary)]">{t.scans.membersFailed}</p> : null}
             </div>
 
             <input
               id="shelf-photo-input"
               ref={inputRef}
-              aria-label="Shelf photo"
+              aria-label={t.scans.photo}
               accept="image/*"
               className="sr-only"
               disabled={state === 'compressing' || state === 'uploading' || state === 'polling'}
@@ -628,7 +586,7 @@ export function ScansPage() {
               disabled={state === 'compressing' || state === 'uploading' || state === 'polling'}
             >
               <ScanSearch className="h-[18px] w-[18px]" strokeWidth={1.5} />
-              {state === 'compressing' ? 'Preparing...' : state === 'uploading' ? 'Uploading...' : 'Scan a Shelf'}
+              {state === 'compressing' ? t.scans.preparing : state === 'uploading' ? t.scans.uploading : t.scans.scan}
             </Button>
 
             <Button
@@ -643,7 +601,7 @@ export function ScansPage() {
               }}
               disabled={state === 'compressing' || state === 'uploading' || state === 'polling'}
             >
-              Choose from Library
+              {t.scans.chooseFromLibrary}
             </Button>
 
             {isCameraOpen ? (
@@ -662,50 +620,50 @@ export function ScansPage() {
                 ) : (
                   <ScanSearch className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.8} />
                 )}
-                <span>{state === 'idle' ? 'Use the camera on your phone for the fastest capture.' : 'Current recognition status'}</span>
+                <span>{state === 'idle' ? t.scans.cameraHint : t.scans.currentStatus}</span>
               </div>
               <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-                {fileName ? `Selected file: ${fileName}` : 'Take a single shelf photo with the books facing the camera.'}
+                {fileName ? t.scans.selectedFile(fileName) : t.scans.photoHint}
               </p>
               {job ? (
                 <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-                  Recognition job: <span className="font-medium text-[var(--text-primary)]">{job.jobId}</span>
+                  {t.scans.job} <span className="font-medium text-[var(--text-primary)]">{job.jobId}</span>
                 </p>
               ) : null}
             </div>
 
             {state === 'error' ? (
               <p className="text-sm leading-6 text-[var(--text-secondary)]">
-                The recognition job did not complete. Tap scan again to retry.
+                {t.scans.retryHint}
               </p>
             ) : null}
             {uploadError ? (
               <p className="text-sm leading-6 text-[var(--text-secondary)]">
-                Error: {uploadError}
+                {t.scans.error(t.common.failure(t.scans.errors[uploadError.key], uploadError.cause))}
               </p>
             ) : null}
           </CardContent>
         </Card>
 
-        {persistenceState === 'saving' ? <Card><CardContent><p className="text-sm text-[var(--text-secondary)]">Saving scan context…</p></CardContent></Card> : null}
+        {persistenceState === 'saving' ? <Card><CardContent><p className="text-sm text-[var(--text-secondary)]">{t.scans.savingContext}</p></CardContent></Card> : null}
         {persistenceState === 'error' ? (
           <Card>
             <CardContent className="grid gap-3">
-              <p className="text-sm leading-6 text-[var(--text-secondary)]">{persistenceError}</p>
-              <Button type="button" variant="outline" onClick={retryPersistence}>Retry saving context</Button>
+              <p className="text-sm leading-6 text-[var(--text-secondary)]">{t.scans.contextFailed}</p>
+              <Button type="button" variant="outline" onClick={retryPersistence}>{t.scans.retryContext}</Button>
             </CardContent>
           </Card>
         ) : null}
         {scanSession ? (
           <Card>
             <CardHeader>
-            <CardTitle>Recommendation context</CardTitle>
-              <CardDescription>Scan prepared for {scanSession.targetMemberDisplayName || 'the current member'}.</CardDescription>
+              <CardTitle>{t.scans.contextTitle}</CardTitle>
+              <CardDescription>{t.scans.preparedFor(scanSession.targetMemberDisplayName)}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-2 text-sm leading-6 text-[var(--text-secondary)]">
-              <p>Profile: {scanSession.targetProfileUsed ? 'used' : scanSession.targetProfileAvailable ? 'available but not used' : 'not available'}</p>
-              <p>Language context: {languageLabel(scanSession.inferredLanguage)}</p>
-              {scanSession.hasMixedLanguages ? <p>This shelf contains mixed languages; each book will be considered independently.</p> : null}
+              <p>{scanSession.targetProfileUsed ? t.scans.profileUsed : scanSession.targetProfileAvailable ? t.scans.profileNotUsed : t.scans.profileMissing}</p>
+              <p>{t.scans.languageContext(scanSession.inferredLanguage)}</p>
+              {scanSession.hasMixedLanguages ? <p>{t.scans.mixedLanguages}</p> : null}
             </CardContent>
           </Card>
         ) : null}
@@ -727,9 +685,9 @@ export function ScansPage() {
         {job && state === 'polling' ? (
           <Card>
             <CardContent className="grid gap-2">
-              <p className="text-sm font-medium text-[var(--text-primary)]">Recognition job is running</p>
+              <p className="text-sm font-medium text-[var(--text-primary)]">{t.scans.jobRunning}</p>
               <p className="text-sm leading-6 text-[var(--text-secondary)]">
-                Job {job.jobId} is queued or being processed. If it stays here for a long time, check the API logs for OCR or Azure OpenAI errors.
+                {t.scans.jobRunningDetail(job.jobId)}
               </p>
             </CardContent>
           </Card>

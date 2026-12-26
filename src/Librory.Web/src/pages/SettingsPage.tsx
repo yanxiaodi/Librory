@@ -3,15 +3,18 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { PageFrame } from '@/components/shell/PageFrame'
 import { useAuthSession, useAuthSessionActions } from '@/auth/AuthSessionContext'
+import { LanguageSelect } from '@/components/language/LanguageSelect'
 import { ThemeSelect } from '@/components/theme/ThemeSelect'
 import { FamilySection } from '@/components/family/FamilySection'
 import { MembersSection } from '@/components/family/MembersSection'
 import { InvitationsSection } from '@/components/family/InvitationsSection'
 import { RecommendationProfileSection } from '@/components/family/RecommendationProfileSection'
+import { useLanguage } from '@/i18n/languageContext'
 import { MemberRole } from '@/lib/apiEnums'
 
 export default function SettingsPage() {
   const navigate = useNavigate()
+  const { t } = useLanguage()
   const session = useAuthSession()
   const { signOut, refreshSession } = useAuthSessionActions()
   const isAdmin = session.user?.role === MemberRole.Admin
@@ -24,11 +27,12 @@ export default function SettingsPage() {
 
   return (
     <PageFrame
-      eyebrow="Settings"
-      title="Preferences"
-      description="Keep appearance controls here for now. Style selection is live, while language and account settings remain future placeholders."
+      eyebrow={t.navigation.settings}
+      title={t.settings.title}
+      description={t.settings.description}
     >
       <div className="grid gap-4">
+        <LanguageSelect />
         <ThemeSelect />
         {session.status === 'authenticated' ? (
           <>
@@ -54,7 +58,7 @@ export default function SettingsPage() {
           className="justify-start text-[var(--text-primary)]"
           onClick={() => void handleSignOut()}
         >
-          Sign out
+          {t.settings.signOut}
         </Button>
       </div>
     </PageFrame>

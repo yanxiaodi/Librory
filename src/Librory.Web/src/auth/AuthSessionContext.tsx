@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { authEndpoints } from './authEndpoints'
 import type { AuthSession } from './authSessionTypes'
-import type { MemberRole } from '@/lib/apiEnums'
+import type { MemberRole, PreferredLanguage } from '@/lib/apiEnums'
 
 type DevLoginRequest = {
   familyName: string
@@ -16,6 +16,7 @@ type CurrentFamilyResponse = {
   memberDisplayName: string
   memberCount: number
   memberRole?: MemberRole
+  preferredLanguage?: PreferredLanguage
 }
 
 const anonymousSession: AuthSession = {
@@ -68,6 +69,7 @@ export function AuthSessionProvider({
           id: currentFamily.memberId,
           displayName: currentFamily.memberDisplayName,
           role: currentFamily.memberRole,
+          preferredLanguage: currentFamily.preferredLanguage,
         },
         family: {
           id: currentFamily.familyId,

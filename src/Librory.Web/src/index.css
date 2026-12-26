@@ -50,6 +50,11 @@ body {
   font-family: var(--font-body);
 }
 
+/* Chinese fonts have no italics, and browsers slant the characters artificially. */
+:lang(zh) .italic {
+  font-style: normal;
+}
+
 * {
   box-sizing: border-box;
 }

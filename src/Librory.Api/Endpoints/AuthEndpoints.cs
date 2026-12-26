@@ -89,7 +89,7 @@ internal static class AuthEndpoints
         var external = await context.AuthenticateAsync("External");
         if (external.Succeeded && external.Principal is not null)
         {
-            return BuildLoginRequest(provider, external.Principal);
+            return BuildLoginRequest(provider, external.Principal, ReadDeviceLanguage(context));
         }
 
         if (!context.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment())
@@ -109,7 +109,7 @@ internal static class AuthEndpoints
 
         var preferredLanguage = Enum.TryParse<PreferredLanguage>(preferredLanguageHeader, ignoreCase: true, out var parsedLanguage)
             ? parsedLanguage
-            : PreferredLanguage.English;
+            : ReadDeviceLanguage(context);
 
         return new ExternalLoginRequest(
             provider,
@@ -121,7 +121,10 @@ internal static class AuthEndpoints
             preferredLanguage);
     }
 
-    private static ExternalLoginRequest? BuildLoginRequest(ExternalIdentityProvider provider, ClaimsPrincipal principal)
+    private static ExternalLoginRequest? BuildLoginRequest(
+        ExternalIdentityProvider provider,
+        ClaimsPrincipal principal,
+        PreferredLanguage preferredLanguage)
     {
         var subject =
             principal.FindFirstValue(ClaimTypes.NameIdentifier) ??
@@ -142,8 +145,12 @@ internal static class AuthEndpoints
             displayName,
             BuildFamilyName(displayName, email),
             BuildMemberDisplayName(displayName, email),
-            PreferredLanguage.English);
+            preferredLanguage);
     }
+
+    // The web app writes this cookie. It only decides the language of a member created by a first sign-in.
+    private static PreferredLanguage ReadDeviceLanguage(HttpContext context) =>
+        context.Request.Cookies["librory_language"] == "zh" ? PreferredLanguage.Chinese : PreferredLanguage.English;
 
     private static string BuildFamilyName(string? displayName, string? email)
     {

@@ -1,12 +1,15 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useLanguage } from '@/i18n/languageContext'
+import type { Messages } from '@/i18n/en'
 import type { BookMetadataCandidateResponse, BookRecognitionJobResponse } from '@/lib/bookRecognitionApi'
 import {
   purchaseScanCandidate,
   searchBookMetadata,
   discardScanCandidate,
   updateBookEditionVersion,
+  MetadataNotSavedError,
   type DuplicateConfirmationResponse,
   type ScanCandidateResponse,
   type ScanPurchaseResponse,
@@ -27,6 +30,7 @@ interface BookRecognitionResultsProps {
 }
 
 type CandidatePurchaseState = 'idle' | 'searching' | 'purchasing' | 'purchased' | 'error'
+type CandidateError = { key: keyof Messages['results']['errors']; cause?: unknown }
 type PurchaseDisplayResponse = Omit<ScanPurchaseResponse, 'duplicateStatus' | 'isReplay'> & { isReplay?: boolean }
 
 export function shouldApplyMetadataSearchState(currentRequestId: number | undefined, requestId: number): boolean {
@@ -61,6 +65,7 @@ export function BookRecognitionResults({
   onMetadataMatchesChange,
   onPurchaseComplete,
 }: BookRecognitionResultsProps) {
+  const { t } = useLanguage()
   const [searchTextByCandidateId, setSearchTextByCandidateId] = React.useState<Record<string, string>>(() =>
     Object.fromEntries(candidates.map(candidate => [candidate.candidateId, candidate.displayTitle])),
   )
@@ -77,7 +82,7 @@ export function BookRecognitionResults({
   const [shelfLocationByCandidateId, setShelfLocationByCandidateId] = React.useState<Record<string, string>>({})
   const [intakeNotesByCandidateId, setIntakeNotesByCandidateId] = React.useState<Record<string, string>>({})
   const [purchaseStateByCandidateId, setPurchaseStateByCandidateId] = React.useState<Record<string, CandidatePurchaseState>>({})
-  const [purchaseErrorByCandidateId, setPurchaseErrorByCandidateId] = React.useState<Record<string, string>>({})
+  const [purchaseErrorByCandidateId, setPurchaseErrorByCandidateId] = React.useState<Record<string, CandidateError | null>>({})
   const [purchaseRequestIdByCandidateId, setPurchaseRequestIdByCandidateId] = React.useState<Record<string, string>>({})
   const [duplicateByCandidateId, setDuplicateByCandidateId] = React.useState<Record<string, DuplicateConfirmationResponse | undefined>>({})
   const [duplicateChoiceByCandidateId, setDuplicateChoiceByCandidateId] = React.useState<Record<string, 1 | 2 | 3>>({})
@@ -85,7 +90,7 @@ export function BookRecognitionResults({
   const [purchaseResponseByCandidateId, setPurchaseResponseByCandidateId] = React.useState<Record<string, PurchaseDisplayResponse | undefined>>({})
   const [versionByCandidateId, setVersionByCandidateId] = React.useState<Record<string, { isbn: string; format: string; publicationYear: string }>>({})
   const [versionStateByCandidateId, setVersionStateByCandidateId] = React.useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({})
-  const [versionErrorByCandidateId, setVersionErrorByCandidateId] = React.useState<Record<string, string>>({})
+  const [versionErrorByCandidateId, setVersionErrorByCandidateId] = React.useState<Record<string, CandidateError | null>>({})
 
   React.useEffect(() => {
     setSearchTextByCandidateId(current => {
@@ -108,6 +113,7 @@ export function BookRecognitionResults({
     })
   }, [candidates])
 
+  const errorText = (error: CandidateError) => t.common.failure(t.results.errors[error.key], error.cause)
   const isFailed = job.failureMessage !== null
 
   const removeCandidate = async (candidateId: string) => {
@@ -120,7 +126,7 @@ export function BookRecognitionResults({
       } catch (error) {
         setPurchaseErrorByCandidateId(current => ({
           ...current,
-          [candidateId]: error instanceof Error ? error.message : 'Candidate discard failed.',
+          [candidateId]: { key: 'discardFailed', cause: error },
         }))
         return
       }
@@ -162,7 +168,7 @@ export function BookRecognitionResults({
     const requestId = (metadataSearchRequestIdByCandidateId.current[candidateId] ?? 0) + 1
     metadataSearchRequestIdByCandidateId.current[candidateId] = requestId
     setPurchaseStateByCandidateId(current => ({ ...current, [candidateId]: 'searching' }))
-    setPurchaseErrorByCandidateId(current => ({ ...current, [candidateId]: '' }))
+    setPurchaseErrorByCandidateId(current => ({ ...current, [candidateId]: null }))
     setDuplicateByCandidateId(current => ({ ...current, [candidateId]: undefined }))
     setDuplicateChoiceByCandidateId(current => {
       const next = { ...current }
@@ -185,7 +191,7 @@ export function BookRecognitionResults({
       if (!shouldApplyMetadataSearchState(metadataSearchRequestIdByCandidateId.current[candidateId], requestId)) return
       setMetadataSearchRequiredByCandidateId(current => ({ ...current, [candidateId]: false }))
       setPurchaseStateByCandidateId(current => ({ ...current, [candidateId]: 'error' }))
-      setPurchaseErrorByCandidateId(current => ({ ...current, [candidateId]: error instanceof Error ? error.message : 'Metadata search failed.' }))
+      setPurchaseErrorByCandidateId(current => ({ ...current, [candidateId]: error instanceof MetadataNotSavedError ? { key: 'matchNotSaved' } : { key: 'searchFailed', cause: error } }))
     }
   }
 
@@ -195,7 +201,7 @@ export function BookRecognitionResults({
     if (!scanSessionId || !persisted || persisted.purchaseStatus === 1) return
     if (metadataSearchRequiredByCandidateId[candidate.candidateId]) {
       setPurchaseStateByCandidateId(current => ({ ...current, [candidate.candidateId]: 'error' }))
-      setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: 'Search metadata again before buying this edited title.' }))
+      setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: { key: 'searchAgain' } }))
       return
     }
 
@@ -203,7 +209,7 @@ export function BookRecognitionResults({
     const ownerMemberId = ownerByCandidateId[candidate.candidateId] || scanTargetMemberId || members[0]?.memberId
     if (!ownerMemberId) {
       setPurchaseStateByCandidateId(current => ({ ...current, [candidate.candidateId]: 'error' }))
-      setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: 'Select a family member first.' }))
+      setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: { key: 'memberRequired' } }))
       return
     }
 
@@ -213,7 +219,7 @@ export function BookRecognitionResults({
     const duplicateMatch = duplicate?.matches[duplicateMatchIndexByCandidateId[candidate.candidateId] ?? 0]
     setPurchaseRequestIdByCandidateId(current => ({ ...current, [candidate.candidateId]: purchaseRequestId }))
     setPurchaseStateByCandidateId(current => ({ ...current, [candidate.candidateId]: 'purchasing' }))
-    setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: '' }))
+    setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: null }))
 
     try {
       const response = await purchaseScanCandidate(scanSessionId, persisted.id, {
@@ -251,7 +257,7 @@ export function BookRecognitionResults({
         }
       }
       setPurchaseStateByCandidateId(current => ({ ...current, [candidate.candidateId]: 'error' }))
-      setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: error instanceof Error ? error.message : 'Purchase failed.' }))
+      setPurchaseErrorByCandidateId(current => ({ ...current, [candidate.candidateId]: { key: 'purchaseFailed', cause: error } }))
     }
   }
 
@@ -264,12 +270,12 @@ export function BookRecognitionResults({
     }
     if (!version.isbn.trim() && !version.format.trim() && !version.publicationYear.trim()) {
       setVersionStateByCandidateId(current => ({ ...current, [candidateId]: 'error' }))
-      setVersionErrorByCandidateId(current => ({ ...current, [candidateId]: 'Add an ISBN, format, or publication year first.' }))
+      setVersionErrorByCandidateId(current => ({ ...current, [candidateId]: { key: 'versionRequired' } }))
       return
     }
 
     setVersionStateByCandidateId(current => ({ ...current, [candidateId]: 'saving' }))
-    setVersionErrorByCandidateId(current => ({ ...current, [candidateId]: '' }))
+    setVersionErrorByCandidateId(current => ({ ...current, [candidateId]: null }))
     try {
       const updatedEdition = await updateBookEditionVersion(purchaseResponse.bookEditionId, {
         isbn: version.isbn.trim() || undefined,
@@ -292,7 +298,7 @@ export function BookRecognitionResults({
       setVersionStateByCandidateId(current => ({ ...current, [candidateId]: 'saved' }))
     } catch (error) {
       setVersionStateByCandidateId(current => ({ ...current, [candidateId]: 'error' }))
-      setVersionErrorByCandidateId(current => ({ ...current, [candidateId]: error instanceof Error ? error.message : 'Version confirmation failed.' }))
+      setVersionErrorByCandidateId(current => ({ ...current, [candidateId]: { key: 'versionFailed', cause: error } }))
     }
   }
 
@@ -300,19 +306,19 @@ export function BookRecognitionResults({
     <div className="grid gap-4">
       <Card>
         <CardHeader>
-          <CardTitle>Recognized candidates</CardTitle>
+          <CardTitle>{t.results.title}</CardTitle>
           <CardDescription className="text-[var(--text-secondary)]">
-            Review recognition quality and metadata before buying each book into the family library.
+            {t.results.description}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           {isFailed ? (
             <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-4 py-3">
-              <p className="text-sm font-medium text-[var(--text-primary)]">Recognition failed</p>
+              <p className="text-sm font-medium text-[var(--text-primary)]">{t.results.failed}</p>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">{job.failureMessage}</p>
             </div>
           ) : candidates.length === 0 ? (
-            <p className="text-sm text-[var(--text-secondary)]">No candidates were found yet.</p>
+            <p className="text-sm text-[var(--text-secondary)]">{t.results.empty}</p>
           ) : (
             candidates.map(candidate => {
               const persisted = persistedCandidates.find(item => item.id === candidate.candidateId)
@@ -325,14 +331,14 @@ export function BookRecognitionResults({
                 ?? (purchaseTimeDefaultByCandidateId.current[candidate.candidateId] ??= localDateTimeValue())
               const purchaseResponse = purchaseResponseByCandidateId[candidate.candidateId]
                 ?? (persisted?.purchase ? { ...persisted.purchase, isReplay: true } : undefined)
-              const persistedDuplicateMessage = persisted?.duplicateMessage
-                ?? (persisted?.isAlreadyOwned ? 'This book is already owned by the family.' : null)
               const purchasedEdition = purchaseResponse?.work.editions.find(item => item.bookEditionId === purchaseResponse.bookEditionId)
               const version = versionByCandidateId[candidate.candidateId] ?? {
                 isbn: purchasedEdition?.isbn ?? '',
                 format: purchasedEdition?.format ?? '',
                 publicationYear: purchasedEdition?.publicationYear?.toString() ?? '',
               }
+              const versionError = versionErrorByCandidateId[candidate.candidateId]
+              const purchaseError = purchaseErrorByCandidateId[candidate.candidateId]
               const versionState = versionStateByCandidateId[candidate.candidateId] ?? 'idle'
 
               return (
@@ -340,22 +346,22 @@ export function BookRecognitionResults({
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-semibold text-[var(--text-primary)]">{candidate.displayTitle}</h3>
                     <span className="rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
-                      {candidate.rank > 0 ? `Recognition rank: ${candidate.rank}` : 'Recognition rank unavailable'}
+                      {t.results.rank(candidate.rank)}
                     </span>
-                    {purchaseState === 'purchased' ? <span className="text-xs font-semibold text-[var(--accent)]">Purchased</span> : null}
+                    {purchaseState === 'purchased' ? <span className="text-xs font-semibold text-[var(--accent)]">{t.results.purchased}</span> : null}
                     <Button type="button" variant="outline" size="default" onClick={() => removeCandidate(candidate.candidateId)} disabled={persistencePending || purchaseState === 'purchased'}>
-                      Remove
+                      {t.results.remove}
                     </Button>
                   </div>
-                  <p className="mt-1 text-sm text-[var(--text-secondary)]">Evidence: {candidate.evidenceText}</p>
-                  {persistedDuplicateMessage ? (
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.results.evidence(candidate.evidenceText)}</p>
+                  {persisted?.duplicateMessage || persisted?.isAlreadyOwned ? (
                     <div className="mt-2 rounded-[var(--radius-md)] border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3 text-sm text-[var(--text-secondary)]">
-                      <p className="font-medium text-[var(--text-primary)]">Possible duplicate</p>
-                      <p>{persistedDuplicateMessage}</p>
+                      <p className="font-medium text-[var(--text-primary)]">{t.results.possibleDuplicate}</p>
+                      <p>{persisted.isAlreadyOwned ? t.results.duplicateOwned : t.results.duplicateHint}</p>
                     </div>
                   ) : null}
                   <label className="mt-3 grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`search-text-${candidate.candidateId}`}>
-                    Search text
+                    {t.results.searchText}
                     <input
                       id={`search-text-${candidate.candidateId}`}
                       value={searchTextByCandidateId[candidate.candidateId] ?? candidate.displayTitle}
@@ -365,7 +371,7 @@ export function BookRecognitionResults({
                     />
                   </label>
                   <Button type="button" variant="outline" className="mt-2" onClick={() => void searchMetadata(candidate.candidateId)} disabled={persistencePending || purchaseState === 'purchased' || purchaseState === 'searching'}>
-                    {purchaseState === 'searching' ? 'Searching…' : 'Re-search metadata'}
+                    {purchaseState === 'searching' ? t.results.searching : t.results.search}
                   </Button>
                   {candidate.metadataMatches.length > 0 ? (
                     <>
@@ -376,16 +382,16 @@ export function BookRecognitionResults({
                               {isSafeMetadataUrl(metadata.thumbnailUrl) ? (
                                 <img
                                   src={metadata.thumbnailUrl}
-                                  alt={`Cover of ${metadata.title}`}
+                                  alt={t.results.coverAlt(metadata.title)}
                                   className="h-20 w-14 rounded object-cover"
                                 />
                               ) : null}
                               <div className="grid gap-1">
                                 <span className="font-medium text-[var(--text-primary)]">{metadata.title}</span>
                                 {metadata.subtitle ? <span>{metadata.subtitle}</span> : null}
-                                {metadata.authors.length > 0 ? <span>Author: {metadata.authors.join(', ')}</span> : null}
-                                {metadata.publisher ? <span>Publisher: {metadata.publisher}</span> : null}
-                                {metadata.publishedDate ? <span>Published: {metadata.publishedDate}</span> : null}
+                                {metadata.authors.length > 0 ? <span>{t.results.author(metadata.authors)}</span> : null}
+                                {metadata.publisher ? <span>{t.results.publisher(metadata.publisher)}</span> : null}
+                                {metadata.publishedDate ? <span>{t.results.published(metadata.publishedDate)}</span> : null}
                                 {metadata.isbn10 ? <span>ISBN-10: {metadata.isbn10}</span> : null}
                                 {metadata.isbn13 ? <span>ISBN-13: {metadata.isbn13}</span> : null}
                                 {isSafeMetadataUrl(metadata.infoUrl) ? (
@@ -395,7 +401,7 @@ export function BookRecognitionResults({
                                     rel="noreferrer"
                                     className="text-[var(--accent)] underline"
                                   >
-                                    Open metadata source for {metadata.title}
+                                    {t.results.openSource(metadata.title)}
                                   </a>
                                 ) : null}
                               </div>
@@ -404,7 +410,7 @@ export function BookRecognitionResults({
                         ))}
                       </ul>
                       <label className="mt-3 grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`metadata-match-${candidate.candidateId}`}>
-                        Metadata match
+                        {t.results.match}
                         <select
                           id={`metadata-match-${candidate.candidateId}`}
                           value={selectedMatchIndex}
@@ -434,26 +440,26 @@ export function BookRecognitionResults({
                       </label>
                     </>
                   ) : null}
-                  {selectedMatch ? <p className="mt-2 text-sm text-[var(--text-secondary)]">Selected: {selectedMatch.title}{selectedMatch.publishedDate ? ` · ${selectedMatch.publishedDate}` : ''}</p> : null}
+                  {selectedMatch ? <p className="mt-2 text-sm text-[var(--text-secondary)]">{t.results.selected([selectedMatch.title, selectedMatch.publishedDate].filter(Boolean).join(' · '))}</p> : null}
 
                   {scanSessionId ? (
                     <div className="mt-4 grid gap-2 border-t border-[var(--border-subtle)] pt-3">
                       {purchaseState !== 'purchased' ? (
                         <>
                       <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-owner-${candidate.candidateId}`}>
-                        Buy for
+                        {t.results.buyFor}
                         <select
                           id={`purchase-owner-${candidate.candidateId}`}
                           value={ownerByCandidateId[candidate.candidateId] ?? scanTargetMemberId ?? members[0]?.memberId ?? ''}
                           onChange={event => setOwnerByCandidateId(current => ({ ...current, [candidate.candidateId]: event.target.value }))}
                           className="h-11 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-[var(--text-primary)]"
                         >
-                          {members.map(member => <option key={member.memberId} value={member.memberId}>{member.displayName}{member.isActive ? '' : ' (inactive)'}</option>)}
+                          {members.map(member => <option key={member.memberId} value={member.memberId}>{member.isActive ? member.displayName : t.common.inactiveMember(member.displayName)}</option>)}
                         </select>
                       </label>
                       {!selectedMatch ? (
                         <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-author-${candidate.candidateId}`}>
-                          Author (optional)
+                          {t.results.authorOptional}
                           <input
                             id={`purchase-author-${candidate.candidateId}`}
                             value={manualAuthorByCandidateId[candidate.candidateId] ?? persisted?.author ?? ''}
@@ -463,7 +469,7 @@ export function BookRecognitionResults({
                         </label>
                       ) : null}
                       <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-time-${candidate.candidateId}`}>
-                        Purchase time
+                        {t.results.purchaseTime}
                         <input
                           id={`purchase-time-${candidate.candidateId}`}
                           type="datetime-local"
@@ -473,7 +479,7 @@ export function BookRecognitionResults({
                         />
                       </label>
                       <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-store-${candidate.candidateId}`}>
-                        Store (optional)
+                        {t.results.storeOptional}
                         <input
                           id={`purchase-store-${candidate.candidateId}`}
                           value={storeByCandidateId[candidate.candidateId] ?? ''}
@@ -482,7 +488,7 @@ export function BookRecognitionResults({
                         />
                       </label>
                       <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-condition-${candidate.candidateId}`}>
-                        Condition (optional)
+                        {t.results.conditionOptional}
                         <input
                           id={`purchase-condition-${candidate.candidateId}`}
                           value={conditionByCandidateId[candidate.candidateId] ?? ''}
@@ -491,7 +497,7 @@ export function BookRecognitionResults({
                         />
                       </label>
                       <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-price-${candidate.candidateId}`}>
-                        Price (optional)
+                        {t.results.priceOptional}
                         <input
                           id={`purchase-price-${candidate.candidateId}`}
                           type="number"
@@ -503,7 +509,7 @@ export function BookRecognitionResults({
                         />
                       </label>
                       <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-shelf-location-${candidate.candidateId}`}>
-                        Shelf location (optional)
+                        {t.results.shelfOptional}
                         <input
                           id={`purchase-shelf-location-${candidate.candidateId}`}
                           value={shelfLocationByCandidateId[candidate.candidateId] ?? ''}
@@ -512,7 +518,7 @@ export function BookRecognitionResults({
                         />
                       </label>
                       <label className="grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`purchase-intake-notes-${candidate.candidateId}`}>
-                        Intake notes (optional)
+                        {t.results.notesOptional}
                         <textarea
                           id={`purchase-intake-notes-${candidate.candidateId}`}
                           value={intakeNotesByCandidateId[candidate.candidateId] ?? ''}
@@ -523,10 +529,10 @@ export function BookRecognitionResults({
                       </label>
                       {duplicate ? (
                         <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3 text-sm text-[var(--text-secondary)]">
-                          <p className="font-medium text-[var(--text-primary)]">Possible duplicate</p>
-                          <p>{duplicate.followUpHint ?? duplicate.message}</p>
+                          <p className="font-medium text-[var(--text-primary)]">{t.results.possibleDuplicate}</p>
+                          <p>{t.results.duplicateHint}</p>
                           <label className="grid gap-2" htmlFor={`duplicate-match-${candidate.candidateId}`}>
-                            Matching family copy
+                            {t.results.matchingCopy}
                             <select
                               id={`duplicate-match-${candidate.candidateId}`}
                               value={duplicateMatchIndexByCandidateId[candidate.candidateId] ?? 0}
@@ -541,62 +547,65 @@ export function BookRecognitionResults({
                             </select>
                           </label>
                           <select
-                            aria-label={`Duplicate resolution for ${candidate.displayTitle}`}
+                            aria-label={t.results.resolutionFor(candidate.displayTitle)}
                             value={duplicateChoiceByCandidateId[candidate.candidateId] ?? 3}
                             onChange={event => setDuplicateChoiceByCandidateId(current => ({ ...current, [candidate.candidateId]: Number(event.target.value) as 1 | 2 | 3 }))}
                             className="h-11 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-[var(--text-primary)]"
                           >
-                            <option value={1}>Same existing edition</option>
-                            <option value={2}>Same work, new edition</option>
-                            <option value={3}>Not the same book, new work</option>
+                            <option value={1}>{t.results.sameEdition}</option>
+                            <option value={2}>{t.results.newEdition}</option>
+                            <option value={3}>{t.results.newWork}</option>
                           </select>
                         </div>
                       ) : null}
                       <Button type="button" onClick={() => void purchaseCandidate(candidate)} disabled={persistencePending || purchaseState === 'purchasing' || metadataSearchRequired}>
-                        {purchaseState === 'purchasing' ? 'Saving purchase…' : duplicate ? 'Confirm duplicate and buy' : 'Buy this book'}
+                        {purchaseState === 'purchasing' ? t.results.buying : duplicate ? t.results.buyDuplicate : t.results.buy}
                       </Button>
                         </>
                       ) : null}
                       {purchaseResponse ? (
                         <div className="grid gap-2 text-sm text-[var(--text-secondary)]">
                           <p>
-                          Added copy {purchaseResponse.copy.bookCopyId} for {members.find(member => member.memberId === purchaseResponse.copy.memberId)?.displayName ?? purchaseResponse.copy.memberId}.
-                          {purchaseResponse.isProvisional ? ' Version details are still provisional.' : ' Edition details confirmed.'}
+                            {t.results.added(
+                              purchaseResponse.copy.bookCopyId,
+                              members.find(member => member.memberId === purchaseResponse.copy.memberId)?.displayName ?? purchaseResponse.copy.memberId,
+                              purchaseResponse.isProvisional,
+                            )}
                           </p>
                           {purchaseResponse.isProvisional ? (
                             <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
-                              <p className="font-medium text-[var(--text-primary)]">Confirm version details</p>
+                              <p className="font-medium text-[var(--text-primary)]">{t.results.versionTitle}</p>
                               <input
-                                aria-label={`ISBN for ${candidate.displayTitle}`}
+                                aria-label={t.results.isbnFor(candidate.displayTitle)}
                                 placeholder="ISBN"
                                 value={version.isbn}
                                 onChange={event => setVersionByCandidateId(current => ({ ...current, [candidate.candidateId]: { ...version, isbn: event.target.value } }))}
                                 className="h-11 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-[var(--text-primary)]"
                               />
                               <input
-                                aria-label={`Format for ${candidate.displayTitle}`}
-                                placeholder="Format"
+                                aria-label={t.results.formatFor(candidate.displayTitle)}
+                                placeholder={t.results.format}
                                 value={version.format}
                                 onChange={event => setVersionByCandidateId(current => ({ ...current, [candidate.candidateId]: { ...version, format: event.target.value } }))}
                                 className="h-11 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-[var(--text-primary)]"
                               />
                               <input
-                                aria-label={`Publication year for ${candidate.displayTitle}`}
-                                placeholder="Publication year"
+                                aria-label={t.results.publicationYearFor(candidate.displayTitle)}
+                                placeholder={t.results.publicationYear}
                                 inputMode="numeric"
                                 value={version.publicationYear}
                                 onChange={event => setVersionByCandidateId(current => ({ ...current, [candidate.candidateId]: { ...version, publicationYear: event.target.value } }))}
                                 className="h-11 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-[var(--text-primary)]"
                               />
                               <Button type="button" variant="outline" onClick={() => void confirmVersion(candidate.candidateId, purchaseResponse)} disabled={versionState === 'saving'}>
-                                {versionState === 'saving' ? 'Confirming version…' : 'Confirm version'}
+                                {versionState === 'saving' ? t.results.confirmingVersion : t.results.confirmVersion}
                               </Button>
-                              {versionErrorByCandidateId[candidate.candidateId] ? <p>{versionErrorByCandidateId[candidate.candidateId]}</p> : null}
+                              {versionError ? <p>{errorText(versionError)}</p> : null}
                             </div>
                           ) : null}
                         </div>
                       ) : null}
-                      {purchaseErrorByCandidateId[candidate.candidateId] ? <p className="text-sm text-[var(--text-secondary)]">{purchaseErrorByCandidateId[candidate.candidateId]}</p> : null}
+                      {purchaseError ? <p className="text-sm text-[var(--text-secondary)]">{errorText(purchaseError)}</p> : null}
                     </div>
                   ) : null}
                 </div>
@@ -608,7 +617,7 @@ export function BookRecognitionResults({
 
       {job.warnings.length > 0 ? (
         <Card>
-          <CardHeader><CardTitle>Processing warnings</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{t.results.warnings}</CardTitle></CardHeader>
           <CardContent className="grid gap-2 text-sm text-[var(--text-secondary)]">{job.warnings.map(warning => <p key={warning}>{warning}</p>)}</CardContent>
         </Card>
       ) : null}

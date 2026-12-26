@@ -28,6 +28,13 @@ internal static class FamilyEndpoints
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);
 
+        group.MapPut("/family/current/language", UpdateLanguageAsync)
+            .WithName("UpdateCurrentMemberLanguage")
+            .WithSummary("Save the signed-in member's own language.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .Produces(StatusCodes.Status401Unauthorized);
+
         group.MapGet("/families", ListFamiliesAsync).WithName("ListFamilies");
         group.MapPost("/families", CreateFamilyAsync).WithName("CreateFamily");
         group.MapPost("/families/{familyId:guid}/select", SelectFamilyAsync).WithName("SelectFamily");
@@ -148,6 +155,22 @@ internal static class FamilyEndpoints
         return Results.Ok(new FamilyMemberResponse(member.Id, member.DisplayName, member.Role, member.PreferredLanguage, member.IsActive, member.UserAccountId is not null));
     }
 
+    private static async Task<IResult> UpdateLanguageAsync(UpdateLanguageRequest request, LibroryDbContext db, ICurrentFamilyContextAccessor accessor, CancellationToken ct)
+    {
+        var current = accessor.Current;
+        if (current is null) return Results.Unauthorized();
+        if (request.PreferredLanguage is not PreferredLanguage language || !Enum.IsDefined(language))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["preferredLanguage"] = ["Language must be 0 (English) or 1 (Chinese)."] });
+        }
+
+        var member = await db.Members.SingleOrDefaultAsync(x => x.Id == current.MemberId && x.FamilyId == current.FamilyId && x.IsActive, ct);
+        if (member is null) return Results.Unauthorized();
+        member.PreferredLanguage = language;
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
     private static async Task<IResult> SetMemberActiveAsync(Guid memberId, bool active, LibroryDbContext db, ICurrentFamilyContextAccessor accessor, CancellationToken ct)
     {
         var current = accessor.Current;
@@ -259,7 +282,7 @@ internal static class FamilyEndpoints
         else
         {
             var family = await db.Families.Include(x => x.Members).SingleAsync(x => x.Id == invitation.FamilyId, ct);
-            member = family.AddMember(account.Email ?? "Family member", MemberRole.Member);
+            member = family.AddMember(account.Email ?? "Family member", MemberRole.Member, current.PreferredLanguage);
         }
         member.LinkAccount(account);
         invitation.Accept(accountId.Value, DateTimeOffset.UtcNow);

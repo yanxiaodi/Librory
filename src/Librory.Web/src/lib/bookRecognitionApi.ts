@@ -1,3 +1,5 @@
+import { ApiRequestError } from './apiError'
+
 export interface BookMetadataCandidateResponse {
   source: string
   sourceId: string
@@ -45,7 +47,7 @@ export async function createBookRecognitionJob(file: File): Promise<BookRecognit
   })
 
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, `Book recognition job creation failed (${response.status}).`))
+    throw new ApiRequestError(`Book recognition job creation failed (${response.status}).`, response.status, await readErrorDetail(response))
   }
 
   return response.json() as Promise<BookRecognitionJobResponse>
@@ -57,7 +59,7 @@ export async function getBookRecognitionJob(jobId: string): Promise<BookRecognit
   })
 
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, `Book recognition job lookup failed (${response.status}).`))
+    throw new ApiRequestError(`Book recognition job lookup failed (${response.status}).`, response.status, await readErrorDetail(response))
   }
 
   return response.json() as Promise<BookRecognitionJobResponse>
@@ -67,22 +69,17 @@ export function isRecognitionJobComplete(status: number) {
   return status === 2 || status === 3
 }
 
-async function readErrorMessage(response: Response, fallbackMessage: string) {
+async function readErrorDetail(response: Response): Promise<string | undefined> {
   const contentType = response.headers.get('Content-Type') ?? ''
 
-  if (contentType.includes('application/json')) {
-    try {
-      const payload = await response.json() as { detail?: string; title?: string; message?: string }
-      return payload.detail ?? payload.title ?? payload.message ?? fallbackMessage
-    } catch {
-      return fallbackMessage
-    }
-  }
-
   try {
-    const text = await response.text()
-    return text.trim() || fallbackMessage
+    if (contentType.includes('application/json')) {
+      const payload = await response.json() as { detail?: string; title?: string; message?: string }
+      return payload.detail ?? payload.title ?? payload.message
+    }
+
+    return (await response.text()).trim() || undefined
   } catch {
-    return fallbackMessage
+    return undefined
   }
 }

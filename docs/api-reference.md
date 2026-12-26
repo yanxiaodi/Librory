@@ -168,6 +168,15 @@ Returns:
 - `401 Unauthorized` when no valid family context is present.
 - `404 Not Found` when the cookie points at a family that no longer exists.
 
+### `PUT /api/family/current/language`
+
+Saves the signed-in member's own language. It does not need an admin.
+
+- Request field: `preferredLanguage`, `0` for English or `1` for Chinese.
+- Returns `204 No Content`.
+- Returns a validation problem when the value is missing or unknown.
+- Returns `401 Unauthorized` when the caller is not an active member.
+
 ### `GET /api/family/current/summary`
 
 Returns the numbers for the home screen.
@@ -343,7 +352,8 @@ Returns:
 ### `GET /api/family/current/book-copies/{bookCopyId}`
 
 Returns a single book copy for the current family, with its title, author, summary, cover, edition, and the names of its
-owner and purchaser.
+owner and purchaser. `summary` and `subtitle` are in the signed-in member's language when a translation is stored, and in
+English otherwise.
 
 Returns:
 

@@ -9,26 +9,33 @@ import { BookDetailPage } from '@/pages/BookDetailPage'
 import SettingsPage from '@/pages/SettingsPage'
 import InvitationPage from '@/pages/InvitationPage'
 import { cn } from '@/lib/utils'
+import { useLanguage } from '@/i18n/languageContext'
 import { AuthGate } from '@/auth/AuthGate'
 import { PublicOnlyGate } from '@/auth/PublicOnlyGate'
 
 const navigationItems = [
-  { to: '/app/home', label: 'Home', icon: BookOpen },
-  { to: '/app/scans', label: 'Scans', icon: ScanSearch },
-  { to: '/app/library', label: 'Library', icon: LibraryBig },
-  { to: '/app/settings', label: 'Settings', icon: Settings2 },
+  { to: '/app/home', label: 'home', icon: BookOpen },
+  { to: '/app/scans', label: 'scans', icon: ScanSearch },
+  { to: '/app/library', label: 'library', icon: LibraryBig },
+  { to: '/app/settings', label: 'settings', icon: Settings2 },
 ] as const
 
-const pageTitles: Record<string, string> = {
-  '/app/home': 'Today’s shelf',
-  '/app/scans': 'Scans',
-  '/app/library': 'Library',
-  '/app/settings': 'Settings',
+const pageTitles = {
+  '/app/home': 'homeTitle',
+  '/app/scans': 'scans',
+  '/app/library': 'library',
+  '/app/settings': 'settings',
+} as const
+
+function pageTitleKey(pathname: string) {
+  if (pathname in pageTitles) return pageTitles[pathname as keyof typeof pageTitles]
+  return pathname.startsWith('/app/library/') ? 'bookTitle' : null
 }
 
 function AuthenticatedShell() {
   const location = useLocation()
-  const title = pageTitles[location.pathname] ?? (location.pathname.startsWith('/app/library/') ? 'Book' : 'Librory')
+  const { t } = useLanguage()
+  const titleKey = pageTitleKey(location.pathname)
 
   return (
     <div className="flex h-[100dvh] items-center justify-center overflow-hidden bg-[var(--page-bg)] md:px-4 md:py-4">
@@ -37,7 +44,7 @@ function AuthenticatedShell() {
         <header className="shrink-0 bg-[var(--page-bg)] px-5 pb-4 pt-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--text-tertiary)]">Librory</p>
           <h1 className="mt-2 font-[family-name:var(--font-display)] text-[1.9rem] font-normal italic tracking-[-0.01em] text-[var(--text-primary)]">
-            {title}
+            {titleKey ? t.navigation[titleKey] : 'Librory'}
           </h1>
         </header>
 
@@ -48,7 +55,7 @@ function AuthenticatedShell() {
 
         {/* === Fixed Bottom Nav === */}
         <nav
-          aria-label="Primary"
+          aria-label={t.navigation.label}
           className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--page-bg)] px-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2"
         >
           <div className="grid grid-cols-4">
@@ -64,7 +71,7 @@ function AuthenticatedShell() {
                 }
               >
                 <Icon className="h-5 w-5" strokeWidth={1.5} />
-                <span>{label}</span>
+                <span>{t.navigation[label]}</span>
               </NavLink>
             ))}
           </div>

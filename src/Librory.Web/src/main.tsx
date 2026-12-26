@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './index.css'
 import { AuthSessionProvider } from '@/auth/AuthSessionContext'
+import { LanguageRoot } from '@/i18n/LanguageRoot'
 import { ThemeRoot } from '@/theme/ThemeRoot'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -11,7 +12,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <ThemeRoot>
         <AuthSessionProvider>
-          <App />
+          <LanguageRoot>
+            <App />
+          </LanguageRoot>
         </AuthSessionProvider>
       </ThemeRoot>
     </BrowserRouter>

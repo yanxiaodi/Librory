@@ -1,3 +1,4 @@
+import { ApiRequestError } from './apiError'
 import type { BookMetadataCandidateResponse } from './bookRecognitionApi'
 
 export type PurchaseStatus = 0 | 1
@@ -112,10 +113,18 @@ export type DuplicateConfirmationResponse = {
   matches: Array<{ bookCopyId: string; bookEditionId: string; bookWorkId: string; title: string; isbn: string | null; format: string | null; publicationYear: number | null }>
 }
 
-export class ScanPurchaseError extends Error {
-  constructor(public readonly status: number, message: string, public readonly duplicate?: DuplicateConfirmationResponse) {
-    super(message)
+export class ScanPurchaseError extends ApiRequestError {
+  constructor(status: number, detail: string | undefined, public readonly duplicate?: DuplicateConfirmationResponse) {
+    super(`Scan candidate purchase failed (${status}).`, status, detail)
     this.name = 'ScanPurchaseError'
+  }
+}
+
+/** Metadata matches were found, but they could not be saved to the scan. */
+export class MetadataNotSavedError extends Error {
+  constructor() {
+    super('Metadata matches were found, but the corrected candidate could not be saved.')
+    this.name = 'MetadataNotSavedError'
   }
 }
 
@@ -135,7 +144,7 @@ export async function createScanSession(input: CreateScanSessionRequest): Promis
   })
 
   if (!response.ok) {
-    throw new Error(`Scan session creation failed (${response.status}).`)
+    throw new ApiRequestError(`Scan session creation failed (${response.status}).`, response.status)
   }
 
   return response.json() as Promise<ScanSessionResponse>
@@ -152,7 +161,7 @@ export async function uploadShelfPhoto(file: File): Promise<ScanSessionResponse>
   })
 
   if (!response.ok) {
-    throw new Error(`Shelf photo upload failed (${response.status}).`)
+    throw new ApiRequestError(`Shelf photo upload failed (${response.status}).`, response.status)
   }
 
   return response.json() as Promise<ScanSessionResponse>
@@ -168,7 +177,7 @@ export async function getLatestScanSession(): Promise<ScanSessionResponse | null
   }
 
   if (!response.ok) {
-    throw new Error(`Latest scan session lookup failed (${response.status}).`)
+    throw new ApiRequestError(`Latest scan session lookup failed (${response.status}).`, response.status)
   }
 
   return response.json() as Promise<ScanSessionResponse>
@@ -176,13 +185,13 @@ export async function getLatestScanSession(): Promise<ScanSessionResponse | null
 
 export async function getScanSession(scanSessionId: string): Promise<ScanSessionResponse> {
   const response = await fetch(`/api/family/current/scan-sessions/${scanSessionId}`, { credentials: 'include' })
-  if (!response.ok) throw new Error(`Scan session lookup failed (${response.status}).`)
+  if (!response.ok) throw new ApiRequestError(`Scan session lookup failed (${response.status}).`, response.status)
   return response.json() as Promise<ScanSessionResponse>
 }
 
 export async function searchBookMetadata(title: string): Promise<BookMetadataCandidateResponse[]> {
   const response = await fetch(`/api/book-metadata/search?title=${encodeURIComponent(title)}`, { credentials: 'include' })
-  if (!response.ok) throw new Error(`Book metadata search failed (${response.status}).`)
+  if (!response.ok) throw new ApiRequestError(`Book metadata search failed (${response.status}).`, response.status)
   const payload = await response.json() as { candidates: BookMetadataCandidateResponse[] }
   return payload.candidates
 }
@@ -198,7 +207,7 @@ export async function updateScanCandidate(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
-  if (!response.ok) throw new Error(`Scan candidate update failed (${response.status}).`)
+  if (!response.ok) throw new ApiRequestError(`Scan candidate update failed (${response.status}).`, response.status)
   return response.json() as Promise<ScanSessionResponse>
 }
 
@@ -207,7 +216,7 @@ export async function discardScanCandidate(scanSessionId: string, candidateId: s
     method: 'DELETE',
     credentials: 'include',
   })
-  if (!response.ok) throw new Error(`Scan candidate discard failed (${response.status}).`)
+  if (!response.ok) throw new ApiRequestError(`Scan candidate discard failed (${response.status}).`, response.status)
 }
 
 export async function updateBookEditionVersion(
@@ -220,7 +229,7 @@ export async function updateBookEditionVersion(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
-  if (!response.ok) throw new Error(`Book edition version update failed (${response.status}).`)
+  if (!response.ok) throw new ApiRequestError(`Book edition version update failed (${response.status}).`, response.status)
   return response.json() as Promise<BookEditionVersionResponse>
 }
 
@@ -239,13 +248,13 @@ export async function purchaseScanCandidate(
   if (response.ok) return response.json() as Promise<ScanPurchaseResponse>
 
   let duplicate: DuplicateConfirmationResponse | undefined
-  let message = `Scan candidate purchase failed (${response.status}).`
+  let detail: string | undefined
   try {
     const payload = await response.json() as DuplicateConfirmationResponse & { detail?: string }
     if (response.status === 409 && Array.isArray(payload.matches)) duplicate = payload
-    message = payload.detail ?? payload.message ?? message
+    detail = payload.detail ?? payload.message
   } catch {
     // Keep the status-based fallback.
   }
-  throw new ScanPurchaseError(response.status, message, duplicate)
+  throw new ScanPurchaseError(response.status, detail, duplicate)
 }

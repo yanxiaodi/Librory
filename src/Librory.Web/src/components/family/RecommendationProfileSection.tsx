@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useLanguage } from '@/i18n/languageContext'
 import { PreferredLanguage, ProfileVisibility } from '@/lib/apiEnums'
 import {
   FamilyApiError,
@@ -34,6 +35,7 @@ type ProfileFormState = {
   usePrivateNotesInFamilyRecommendations: boolean
 }
 
+type ProfileError = 'membersFailed' | 'forbidden' | 'loadFailed' | 'invalidAge' | 'saveFailed'
 type ProfileAccess = 'loading' | 'ok' | 'missing' | 'forbidden' | 'error'
 
 const emptyForm: ProfileFormState = {
@@ -52,7 +54,7 @@ const emptyForm: ProfileFormState = {
   usePrivateNotesInFamilyRecommendations: false,
 }
 
-const inputClassName = 'h-12 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 font-normal text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--accent-subtle)] disabled:cursor-not-allowed disabled:opacity-60'
+const inputClassName = 'h-12 w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 font-normal text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--accent-subtle)] disabled:cursor-not-allowed disabled:opacity-60'
 const labelClassName = 'grid gap-2 text-sm font-semibold text-[var(--text-secondary)]'
 
 function splitCommaList(value: string): string[] {
@@ -140,13 +142,14 @@ function Field({ label, id, value, onChange, disabled, multiline = false, type =
 }
 
 export function RecommendationProfileSection({ isAdmin, currentMemberId, refreshKey = 0 }: RecommendationProfileSectionProps) {
+  const { t } = useLanguage()
   const [members, setMembers] = useState<FamilyMember[]>([])
   const [selectedMemberId, setSelectedMemberId] = useState(currentMemberId ?? '')
   const [form, setForm] = useState<ProfileFormState>(emptyForm)
   const [loadingMembers, setLoadingMembers] = useState(true)
   const [loadingProfile, setLoadingProfile] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ProfileError | null>(null)
   const [readOnly, setReadOnly] = useState(false)
   const [saved, setSaved] = useState(false)
   const [profileAccess, setProfileAccess] = useState<ProfileAccess>('loading')
@@ -177,7 +180,7 @@ export function RecommendationProfileSection({ isAdmin, currentMemberId, refresh
         setError(null)
       })
       .catch(() => {
-        if (!cancelled) setError('Unable to load recommendation members.')
+        if (!cancelled) setError('membersFailed')
       })
       .finally(() => {
         if (!cancelled) setLoadingMembers(false)
@@ -215,11 +218,11 @@ export function RecommendationProfileSection({ isAdmin, currentMemberId, refresh
           setReadOnly(true)
           setForm(emptyForm)
           setProfileAccess('forbidden')
-          setError('This profile is not available to you.')
+          setError('forbidden')
           return
         }
         setProfileAccess('error')
-        setError('Unable to load this recommendation profile.')
+        setError('loadFailed')
       })
       .finally(() => {
         if (!cancelled) setLoadingProfile(false)
@@ -249,7 +252,7 @@ export function RecommendationProfileSection({ isAdmin, currentMemberId, refresh
     event.preventDefault()
     if (!selectedMemberId || !canEdit) return
     if (!hasValidAge(form.minimumAge) || !hasValidAge(form.maximumAge)) {
-      setError('Reading ages must be whole numbers.')
+      setError('invalidAge')
       return
     }
     setSaving(true)
@@ -260,7 +263,7 @@ export function RecommendationProfileSection({ isAdmin, currentMemberId, refresh
       setForm(toForm(profile))
       setSaved(true)
     } catch {
-      setError('Unable to save this recommendation profile.')
+      setError('saveFailed')
     } finally {
       setSaving(false)
     }
@@ -269,59 +272,59 @@ export function RecommendationProfileSection({ isAdmin, currentMemberId, refresh
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Reading preferences</CardTitle>
-        <p className="text-sm leading-6 text-[var(--text-secondary)]">Tune recommendations for a family member without changing the family library.</p>
+        <CardTitle>{t.profile.title}</CardTitle>
+        <p className="text-sm leading-6 text-[var(--text-secondary)]">{t.profile.description}</p>
       </CardHeader>
       <CardContent className="grid gap-4 pt-0">
-        {loadingMembers || loadingProfile ? <p className="text-sm text-[var(--text-tertiary)]">Loading preferences…</p> : null}
-        {!loadingMembers && members.length === 0 && !error ? <p className="text-sm text-[var(--text-secondary)]">No active family members found.</p> : null}
-        {!loadingMembers && members.length === 0 && error ? <p role="alert" className="text-sm text-[var(--status-alert)]">{error}</p> : null}
+        {loadingMembers || loadingProfile ? <p className="text-sm text-[var(--text-tertiary)]">{t.profile.loading}</p> : null}
+        {!loadingMembers && members.length === 0 && !error ? <p className="text-sm text-[var(--text-secondary)]">{t.profile.noMembers}</p> : null}
+        {!loadingMembers && members.length === 0 && error ? <p role="alert" className="text-sm text-[var(--status-alert)]">{t.profile.errors[error]}</p> : null}
         {members.length > 0 ? (
           <form className="grid gap-4" onSubmit={event => void handleSave(event)}>
             {members.length > 1 ? (
               <label className={labelClassName} htmlFor="recommendation-member">
-                Member
+                {t.profile.member}
                 <select id="recommendation-member" value={selectedMemberId} disabled={saving} onChange={event => setSelectedMemberId(event.target.value)} className={inputClassName}>
                   {members.map(member => <option key={member.memberId} value={member.memberId}>{member.displayName}</option>)}
                 </select>
               </label>
             ) : <p className="text-sm font-semibold text-[var(--text-primary)]">{selectedMember?.displayName}</p>}
 
-            {profileAccess === 'forbidden' ? <p role="alert" className="text-sm text-[var(--status-alert)]">{error}</p> : null}
+            {error && profileAccess === 'forbidden' ? <p role="alert" className="text-sm text-[var(--status-alert)]">{t.profile.errors[error]}</p> : null}
             {profileAccess !== 'forbidden' ? (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Minimum reading age" id="minimum-reading-age" type="number" inputMode="numeric" min={0} step={1} value={form.minimumAge} disabled={!canEdit || loadingProfile} onChange={value => updateField('minimumAge', value)} />
-                  <Field label="Maximum reading age" id="maximum-reading-age" type="number" inputMode="numeric" min={0} step={1} value={form.maximumAge} disabled={!canEdit || loadingProfile} onChange={value => updateField('maximumAge', value)} />
+                  <Field label={t.profile.minimumAge} id="minimum-reading-age" type="number" inputMode="numeric" min={0} step={1} value={form.minimumAge} disabled={!canEdit || loadingProfile} onChange={value => updateField('minimumAge', value)} />
+                  <Field label={t.profile.maximumAge} id="maximum-reading-age" type="number" inputMode="numeric" min={0} step={1} value={form.maximumAge} disabled={!canEdit || loadingProfile} onChange={value => updateField('maximumAge', value)} />
                 </div>
                 <div className="grid gap-3">
-                  <Field label="Favorite authors" id="favorite-authors" value={form.favoriteAuthors} disabled={!canEdit || loadingProfile} onChange={value => updateField('favoriteAuthors', value)} />
-                  <Field label="Excluded authors" id="excluded-authors" value={form.excludedAuthors} disabled={!canEdit || loadingProfile} onChange={value => updateField('excludedAuthors', value)} />
-                  <Field label="Favorite genres" id="favorite-genres" value={form.favoriteGenres} disabled={!canEdit || loadingProfile} onChange={value => updateField('favoriteGenres', value)} />
-                  <Field label="Excluded genres" id="excluded-genres" value={form.excludedGenres} disabled={!canEdit || loadingProfile} onChange={value => updateField('excludedGenres', value)} />
-                  <Field label="Favorite styles" id="favorite-styles" value={form.favoriteStyles} disabled={!canEdit || loadingProfile} onChange={value => updateField('favoriteStyles', value)} />
-                  <Field label="Excluded styles" id="excluded-styles" value={form.excludedStyles} disabled={!canEdit || loadingProfile} onChange={value => updateField('excludedStyles', value)} />
+                  <Field label={t.profile.favoriteAuthors} id="favorite-authors" value={form.favoriteAuthors} disabled={!canEdit || loadingProfile} onChange={value => updateField('favoriteAuthors', value)} />
+                  <Field label={t.profile.excludedAuthors} id="excluded-authors" value={form.excludedAuthors} disabled={!canEdit || loadingProfile} onChange={value => updateField('excludedAuthors', value)} />
+                  <Field label={t.profile.favoriteGenres} id="favorite-genres" value={form.favoriteGenres} disabled={!canEdit || loadingProfile} onChange={value => updateField('favoriteGenres', value)} />
+                  <Field label={t.profile.excludedGenres} id="excluded-genres" value={form.excludedGenres} disabled={!canEdit || loadingProfile} onChange={value => updateField('excludedGenres', value)} />
+                  <Field label={t.profile.favoriteStyles} id="favorite-styles" value={form.favoriteStyles} disabled={!canEdit || loadingProfile} onChange={value => updateField('favoriteStyles', value)} />
+                  <Field label={t.profile.excludedStyles} id="excluded-styles" value={form.excludedStyles} disabled={!canEdit || loadingProfile} onChange={value => updateField('excludedStyles', value)} />
                 </div>
                 <fieldset className="grid gap-2">
-                  <legend className={labelClassName}>Preferred book languages</legend>
-                  <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.preferredBookLanguages.includes('English')} disabled={!canEdit || loadingProfile} onChange={() => toggleLanguage('English')} /> English</label>
-                  <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.preferredBookLanguages.includes('Chinese')} disabled={!canEdit || loadingProfile} onChange={() => toggleLanguage('Chinese')} /> Chinese</label>
+                  <legend className={labelClassName}>{t.profile.bookLanguages}</legend>
+                  <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.preferredBookLanguages.includes('English')} disabled={!canEdit || loadingProfile} onChange={() => toggleLanguage('English')} /> {t.profile.english}</label>
+                  <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.preferredBookLanguages.includes('Chinese')} disabled={!canEdit || loadingProfile} onChange={() => toggleLanguage('Chinese')} /> {t.profile.chinese}</label>
                 </fieldset>
-                {isProfileOwner ? <Field label="Preference notes" id="preference-notes" value={form.preferenceNotes} disabled={!canEdit || loadingProfile} onChange={value => updateField('preferenceNotes', value)} multiline /> : null}
+                {isProfileOwner ? <Field label={t.profile.notes} id="preference-notes" value={form.preferenceNotes} disabled={!canEdit || loadingProfile} onChange={value => updateField('preferenceNotes', value)} multiline /> : null}
                 <label className={labelClassName} htmlFor="profile-visibility">
-                  Profile visibility
-                  <select id="profile-visibility" aria-label="Profile visibility" value={form.profileVisibility} disabled={!canEdit || loadingProfile} onChange={event => updateField('profileVisibility', event.target.value as ProfileFormState['profileVisibility'])} className={inputClassName}>
-                    <option value="Family">Family</option>
-                    <option value="Private">Private</option>
+                  {t.profile.visibility}
+                  <select id="profile-visibility" aria-label={t.profile.visibility} value={form.profileVisibility} disabled={!canEdit || loadingProfile} onChange={event => updateField('profileVisibility', event.target.value as ProfileFormState['profileVisibility'])} className={inputClassName}>
+                    <option value="Family">{t.profile.visibleToFamily}</option>
+                    <option value="Private">{t.profile.visibleToMember}</option>
                   </select>
                 </label>
-                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.useInFamilyRecommendations} disabled={!canEdit || loadingProfile} onChange={event => updateField('useInFamilyRecommendations', event.target.checked)} /> Use in family recommendations</label>
-                {isProfileOwner ? <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.usePrivateNotesInFamilyRecommendations} disabled={!canEdit || loadingProfile} onChange={event => updateField('usePrivateNotesInFamilyRecommendations', event.target.checked)} /> Use private notes in family recommendations</label> : null}
-                {canEdit ? <Button type="submit" disabled={saving || loadingProfile}>{saving ? 'Saving…' : 'Save preferences'}</Button> : <p className="text-sm text-[var(--text-secondary)]">Only the member or a family administrator can edit this profile.</p>}
+                <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.useInFamilyRecommendations} disabled={!canEdit || loadingProfile} onChange={event => updateField('useInFamilyRecommendations', event.target.checked)} /> {t.profile.useInFamily}</label>
+                {isProfileOwner ? <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.usePrivateNotesInFamilyRecommendations} disabled={!canEdit || loadingProfile} onChange={event => updateField('usePrivateNotesInFamilyRecommendations', event.target.checked)} /> {t.profile.useNotesInFamily}</label> : null}
+                {canEdit ? <Button type="submit" disabled={saving || loadingProfile}>{saving ? t.profile.saving : t.profile.save}</Button> : <p className="text-sm text-[var(--text-secondary)]">{t.profile.readOnly}</p>}
               </>
             ) : null}
-            {saved ? <p role="status" className="text-sm text-[var(--text-secondary)]">Preferences saved.</p> : null}
-            {error && profileAccess !== 'forbidden' ? <p role="alert" className="text-sm text-[var(--status-alert)]">{error}</p> : null}
+            {saved ? <p role="status" className="text-sm text-[var(--text-secondary)]">{t.profile.saved}</p> : null}
+            {error && profileAccess !== 'forbidden' ? <p role="alert" className="text-sm text-[var(--status-alert)]">{t.profile.errors[error]}</p> : null}
           </form>
         ) : null}
       </CardContent>

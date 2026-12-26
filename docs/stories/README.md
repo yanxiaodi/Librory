@@ -41,7 +41,7 @@ This directory contains the standalone story documents for Librory.
 
 ### Story 08
 
-- [Design: Localization-Aware Shaping](story-08-localization-aware-shaping-design.md)
+- [Design: Bilingual UI](story-08-bilingual-ui-design.md)
 
 ### Story 09
 

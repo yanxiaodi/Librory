@@ -2,6 +2,7 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle, Check, Loader2, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useLanguage } from '@/i18n/languageContext'
 import { cn } from '@/lib/utils'
 
 export interface ShelfCameraCaptureProps {
@@ -9,35 +10,37 @@ export interface ShelfCameraCaptureProps {
   onCancel: () => void
 }
 
+type CameraError = 'denied' | 'notFound' | 'inUse' | 'unavailable'
 type CaptureState = 'initializing' | 'error' | 'live' | 'review'
 
-function describeCameraError(error: unknown): string {
+function toCameraError(error: unknown): CameraError {
   const name = error instanceof DOMException ? error.name : ''
 
   if (name === 'NotAllowedError') {
-    return 'Camera permission was denied. Allow camera access and try again, or choose a photo from your library.'
+    return 'denied'
   }
   if (name === 'NotFoundError') {
-    return 'No camera was found on this device. Choose a photo from your library instead.'
+    return 'notFound'
   }
   if (name === 'NotReadableError') {
-    return 'The camera is already in use by another app. Close it and try again.'
+    return 'inUse'
   }
 
-  return 'Could not access the camera. Choose a photo from your library instead.'
+  return 'unavailable'
 }
 
 // Captures the shelf photo from an in-page video preview instead of handing off to the
 // native camera app. Handing off backgrounds the browser tab, and mobile OSes sometimes
 // reload that backgrounded tab before the handoff returns, silently losing the upload.
 export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCaptureProps) {
+  const { t } = useLanguage()
   const videoRef = React.useRef<HTMLVideoElement>(null)
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const streamRef = React.useRef<MediaStream | null>(null)
   const reviewImageRef = React.useRef<{ file: File; url: string } | null>(null)
 
   const [state, setState] = React.useState<CaptureState>('initializing')
-  const [errorMessage, setErrorMessage] = React.useState('')
+  const [cameraError, setCameraError] = React.useState<CameraError>('unavailable')
   const [facingMode, setFacingMode] = React.useState<'user' | 'environment'>('environment')
   const [reviewImage, setReviewImage] = React.useState<{ file: File; url: string } | null>(null)
 
@@ -48,7 +51,6 @@ export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCapturePr
 
   const startCamera = React.useCallback(async (mode: 'user' | 'environment') => {
     setState('initializing')
-    setErrorMessage('')
     stopCamera()
 
     try {
@@ -73,7 +75,7 @@ export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCapturePr
       }
       setState('live')
     } catch (error) {
-      setErrorMessage(describeCameraError(error))
+      setCameraError(toCameraError(error))
       setState('error')
     }
   }, [stopCamera])
@@ -154,7 +156,7 @@ export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCapturePr
   // ancestor, letting a tap fall through to whatever is underneath once this
   // overlay closes.
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-black" role="dialog" aria-modal="true" aria-label="Shelf camera capture">
+    <div className="fixed inset-0 z-50 bg-black" role="dialog" aria-modal="true" aria-label={t.camera.label}>
       <video
         ref={videoRef}
         autoPlay
@@ -165,24 +167,24 @@ export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCapturePr
       <canvas ref={canvasRef} className="hidden" />
 
       {state === 'review' && reviewImage ? (
-        <img src={reviewImage.url} alt="Captured shelf preview" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={reviewImage.url} alt={t.camera.preview} className="absolute inset-0 h-full w-full object-cover" />
       ) : null}
 
       {state === 'initializing' ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-white">
           <Loader2 className="h-8 w-8 animate-spin" strokeWidth={1.8} />
-          <p className="text-sm">Starting camera…</p>
-          <Button type="button" variant="outline" onClick={handleCancel}>Cancel</Button>
+          <p className="text-sm">{t.camera.starting}</p>
+          <Button type="button" variant="outline" onClick={handleCancel}>{t.common.cancel}</Button>
         </div>
       ) : null}
 
       {state === 'error' ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-white">
           <AlertCircle className="h-8 w-8" strokeWidth={1.8} />
-          <p className="text-sm leading-6">{errorMessage}</p>
+          <p className="text-sm leading-6">{t.camera.errors[cameraError]}</p>
           <div className="flex gap-3">
-            <Button type="button" variant="outline" onClick={() => void startCamera(facingMode)}>Retry</Button>
-            <Button type="button" onClick={handleCancel}>Choose from library</Button>
+            <Button type="button" variant="outline" onClick={() => void startCamera(facingMode)}>{t.camera.retry}</Button>
+            <Button type="button" onClick={handleCancel}>{t.camera.chooseFromLibrary}</Button>
           </div>
         </div>
       ) : null}
@@ -191,7 +193,7 @@ export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCapturePr
         <div className="absolute inset-x-0 bottom-0 flex items-center justify-between px-8 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4">
           <button
             type="button"
-            aria-label="Cancel"
+            aria-label={t.common.cancel}
             onClick={handleCancel}
             className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white"
           >
@@ -199,13 +201,13 @@ export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCapturePr
           </button>
           <button
             type="button"
-            aria-label="Capture photo"
+            aria-label={t.camera.capture}
             onClick={capturePhoto}
             className="h-16 w-16 rounded-full border-4 border-white bg-white/25"
           />
           <button
             type="button"
-            aria-label="Switch camera"
+            aria-label={t.camera.switch}
             onClick={switchCamera}
             className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white"
           >
@@ -218,11 +220,11 @@ export function ShelfCameraCapture({ onCapture, onCancel }: ShelfCameraCapturePr
         <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 px-8 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4">
           <Button type="button" variant="outline" onClick={retake}>
             <RotateCcw className="h-[18px] w-[18px]" strokeWidth={1.5} />
-            Retake
+            {t.camera.retake}
           </Button>
           <Button type="button" onClick={confirmPhoto}>
             <Check className="h-[18px] w-[18px]" strokeWidth={1.5} />
-            Use Photo
+            {t.camera.use}
           </Button>
         </div>
       ) : null}

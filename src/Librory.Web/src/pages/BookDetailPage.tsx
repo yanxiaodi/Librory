@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { BookCover } from '@/components/library/BookCover'
 import { Button } from '@/components/ui/button'
+import { useLanguage } from '@/i18n/languageContext'
 import { getBook, type BookCopyDetail } from '@/lib/libraryApi'
 
 type LoadState = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; book: BookCopyDetail }
@@ -27,6 +28,7 @@ function Facts({ title, facts }: { title: string; facts: Array<[string, string |
 }
 
 export function BookDetailPage() {
+  const { t } = useLanguage()
   const { bookCopyId = '' } = useParams()
   const location = useLocation()
   const [state, setState] = React.useState<LoadState>({ status: 'loading' })
@@ -53,15 +55,15 @@ export function BookDetailPage() {
         className="inline-flex items-center gap-2 justify-self-start py-2 text-sm font-medium text-[var(--accent)]"
       >
         <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
-        Back to library
+        {t.book.back}
       </Link>
 
-      {state.status === 'loading' ? <p role="status" className="text-sm text-[var(--text-secondary)]">Loading book…</p> : null}
-      {state.status === 'missing' ? <p className="text-sm text-[var(--text-secondary)]">This book is not in your family library.</p> : null}
+      {state.status === 'loading' ? <p role="status" className="text-sm text-[var(--text-secondary)]">{t.book.loading}</p> : null}
+      {state.status === 'missing' ? <p className="text-sm text-[var(--text-secondary)]">{t.book.missing}</p> : null}
       {state.status === 'error' ? (
         <div role="alert" className="grid justify-items-start gap-3 text-sm text-[var(--text-secondary)]">
-          <p>The book could not be loaded.</p>
-          <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Try again</Button>
+          <p>{t.book.loadFailed}</p>
+          <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>{t.common.tryAgain}</Button>
         </div>
       ) : null}
       {state.status === 'ready' ? <BookDetail book={state.book} /> : null}
@@ -70,6 +72,8 @@ export function BookDetailPage() {
 }
 
 function BookDetail({ book }: { book: BookCopyDetail }) {
+  const { t, formatDate } = useLanguage()
+
   return (
     <article className="grid gap-5">
       <div className="flex gap-4">
@@ -78,7 +82,7 @@ function BookDetail({ book }: { book: BookCopyDetail }) {
           <h2 className="break-words font-[family-name:var(--font-display)] text-[1.5rem] italic leading-tight text-[var(--text-primary)]">{book.title}</h2>
           {book.subtitle ? <p className="mt-1 break-words text-sm text-[var(--text-secondary)]">{book.subtitle}</p> : null}
           {book.author ? <p className="mt-2 break-words text-sm text-[var(--text-primary)]">{book.author}</p> : null}
-          <p className="mt-2 text-sm text-[var(--text-secondary)]">Belongs to {book.memberDisplayName}</p>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">{t.book.belongsTo(book.memberDisplayName)}</p>
         </div>
       </div>
 
@@ -87,24 +91,24 @@ function BookDetail({ book }: { book: BookCopyDetail }) {
       ) : null}
 
       <Facts
-        title="Edition"
+        title={t.book.edition}
         facts={[
           ['ISBN', book.isbn],
-          ['Format', book.format],
-          ['Published', book.publicationYear],
-          ['Status', book.isProvisional ? 'Edition not confirmed' : null],
+          [t.book.format, book.format],
+          [t.book.published, book.publicationYear],
+          [t.book.status, book.isProvisional ? t.book.provisional : null],
         ]}
       />
       <Facts
-        title="Your copy"
+        title={t.book.copy}
         facts={[
-          ['Shelf', book.shelfLocation],
-          ['Condition', book.condition],
-          ['Bought at', book.purchaseStore],
-          ['Bought on', book.purchasedAt ? new Date(book.purchasedAt).toLocaleDateString(undefined, { dateStyle: 'medium' }) : null],
-          ['Price', book.purchasePrice?.toFixed(2) ?? null],
-          ['Bought by', book.purchasedByMemberDisplayName],
-          ['Notes', book.intakeNotes],
+          [t.book.shelf, book.shelfLocation],
+          [t.book.condition, book.condition],
+          [t.book.boughtAt, book.purchaseStore],
+          [t.book.boughtOn, book.purchasedAt ? formatDate(book.purchasedAt, { dateStyle: 'medium' }) : null],
+          [t.book.price, book.purchasePrice?.toFixed(2) ?? null],
+          [t.book.boughtBy, book.purchasedByMemberDisplayName],
+          [t.book.notes, book.intakeNotes],
         ]}
       />
     </article>

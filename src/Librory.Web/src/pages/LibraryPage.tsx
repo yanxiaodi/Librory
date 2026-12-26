@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BookCover } from '@/components/library/BookCover'
 import { Button } from '@/components/ui/button'
+import { useLanguage } from '@/i18n/languageContext'
 import { listMembers, type FamilyMember } from '@/lib/familyApi'
 import { listBooks, PAGE_SIZE, type BookCopySummary, type BookSort } from '@/lib/libraryApi'
 
@@ -14,6 +15,7 @@ function readSort(value: string | null): BookSort {
 }
 
 export function LibraryPage() {
+  const { t } = useLanguage()
   // Filters live in the URL so returning from a book restores them.
   const [parameters, setParameters] = useSearchParams()
   const search = parameters.get('search') ?? ''
@@ -100,39 +102,39 @@ export function LibraryPage() {
   const hasMore = page * PAGE_SIZE < totalCount
 
   return (
-    <section className="grid gap-4 pb-6" aria-label="Family library">
+    <section className="grid gap-4 pb-6" aria-label={t.library.label}>
       <input
         type="search"
-        aria-label="Search books"
-        placeholder="Title, author, ISBN, store or shelf"
+        aria-label={t.library.search}
+        placeholder={t.library.searchPlaceholder}
         maxLength={200}
         value={searchText}
         onChange={event => setSearchText(event.target.value)}
         className={fieldClass}
       />
       <div className="grid grid-cols-2 gap-3">
-        <select aria-label="Owner" value={memberId} onChange={event => setFilter('member', event.target.value)} className={fieldClass}>
-          <option value="">Everyone</option>
+        <select aria-label={t.library.owner} value={memberId} onChange={event => setFilter('member', event.target.value)} className={fieldClass}>
+          <option value="">{t.library.everyone}</option>
           {members.map(member => (
             <option key={member.memberId} value={member.memberId}>
-              {member.displayName}{member.isActive ? '' : ' (inactive)'}
+              {member.isActive ? member.displayName : t.common.inactiveMember(member.displayName)}
             </option>
           ))}
         </select>
         <select
-          aria-label="Sort by"
+          aria-label={t.library.sortBy}
           value={sort}
           onChange={event => setFilter('sort', event.target.value === 'recent' ? '' : event.target.value)}
           className={fieldClass}
         >
-          <option value="recent">Newest first</option>
-          <option value="title">Title</option>
-          <option value="author">Author</option>
+          <option value="recent">{t.library.sortRecent}</option>
+          <option value="title">{t.library.sortTitle}</option>
+          <option value="author">{t.library.sortAuthor}</option>
         </select>
       </div>
 
       <p role="status" className="text-sm text-[var(--text-secondary)]">
-        {isFirstLoad ? 'Loading books…' : status === 'error' ? '' : `${totalCount} ${totalCount === 1 ? 'book' : 'books'}`}
+        {isFirstLoad ? t.library.loading : status === 'error' ? '' : t.library.count(totalCount)}
       </p>
 
       {!isFirstLoad && !(status === 'error' && page === 1) && books.length > 0 ? (
@@ -160,23 +162,23 @@ export function LibraryPage() {
 
       {status === 'ready' && totalCount === 0 ? (
         <div className="grid justify-items-center gap-3 py-8 text-center text-sm text-[var(--text-secondary)]">
-          <p>{hasFilters ? 'No books match these filters.' : 'Books you buy from a scan will appear here.'}</p>
+          <p>{hasFilters ? t.library.noMatches : t.library.empty}</p>
           {hasFilters ? (
-            <Button variant="outline" onClick={clearFilters}>Clear filters</Button>
+            <Button variant="outline" onClick={clearFilters}>{t.library.clearFilters}</Button>
           ) : (
-            <Button asChild><Link to="/app/scans">Scan a shelf</Link></Button>
+            <Button asChild><Link to="/app/scans">{t.library.scan}</Link></Button>
           )}
         </div>
       ) : null}
 
       {status === 'error' ? (
         <div role="alert" className="grid justify-items-center gap-3 py-4 text-center text-sm text-[var(--text-secondary)]">
-          <p>The books could not be loaded.</p>
-          <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Try again</Button>
+          <p>{t.library.loadFailed}</p>
+          <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>{t.common.tryAgain}</Button>
         </div>
       ) : hasMore && !isFirstLoad ? (
         <Button variant="outline" disabled={status === 'loading'} onClick={() => setPage(value => value + 1)}>
-          {status === 'loading' ? 'Loading…' : 'Load more'}
+          {status === 'loading' ? t.library.loadingMore : t.library.loadMore}
         </Button>
       ) : null}
     </section>

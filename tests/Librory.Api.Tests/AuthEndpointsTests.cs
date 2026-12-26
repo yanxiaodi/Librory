@@ -1,6 +1,9 @@
 using System.Net;
 using Librory.Domain.Models;
+using Librory.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Librory.Api.Tests;
@@ -118,6 +121,34 @@ public sealed class AuthEndpointsTests
 
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
         Assert.Equal("/family-invitations/token", callback.Headers.Location!.ToString());
+    }
+
+    [Theory]
+    [InlineData("librory_language=zh", PreferredLanguage.Chinese)]
+    [InlineData("librory_language=en", PreferredLanguage.English)]
+    [InlineData("librory_language=xx", PreferredLanguage.English)]
+    [InlineData(null, PreferredLanguage.English)]
+    public async Task First_login_starts_in_the_language_of_the_login_page(string? cookie, PreferredLanguage expected)
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = false,
+            AllowAutoRedirect = false,
+        });
+
+        var callbackRequest = new HttpRequestMessage(HttpMethod.Get, "/auth/google/callback");
+        callbackRequest.Headers.Add("X-Test-Provider-Subject", "google-subject-language");
+        callbackRequest.Headers.Add("X-Test-Provider-Email", "mei@example.com");
+        callbackRequest.Headers.Add("X-Test-Provider-Name", "Mei");
+        if (cookie is not null) callbackRequest.Headers.Add("Cookie", cookie);
+
+        var callback = await client.SendAsync(callbackRequest);
+
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LibroryDbContext>();
+        Assert.Equal(expected, (await db.Members.SingleAsync()).PreferredLanguage);
     }
 
     [Fact]
