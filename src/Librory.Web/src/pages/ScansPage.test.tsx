@@ -99,9 +99,9 @@ describe('ScansPage', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input) === '/api/family/current/members') {
         return new Response(JSON.stringify([
-          { memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: false, hasAccount: true, canUseForFamilyRecommendations: false },
-          { memberId: 'member-2', displayName: 'Bob', role: 'Member', preferredLanguage: 0, isActive: true, hasAccount: false, canUseForFamilyRecommendations: false },
-          { memberId: 'member-3', displayName: 'Inactive', role: 'Member', preferredLanguage: 0, isActive: false, hasAccount: false, canUseForFamilyRecommendations: true },
+          { memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: false, hasAccount: true, canUseForFamilyRecommendations: false },
+          { memberId: 'member-2', displayName: 'Bob', role: 0, preferredLanguage: 0, isActive: true, hasAccount: false, canUseForFamilyRecommendations: false },
+          { memberId: 'member-3', displayName: 'Inactive', role: 0, preferredLanguage: 0, isActive: false, hasAccount: false, canUseForFamilyRecommendations: true },
         ]), { status: 200 })
       }
 
@@ -112,7 +112,7 @@ describe('ScansPage', () => {
     render(
       <AuthSessionProvider initialSession={{
         status: 'authenticated',
-        user: { id: 'member-1', displayName: 'Alice', role: 'Admin' },
+        user: { id: 'member-1', displayName: 'Alice', role: 1 },
         family: { id: 'family-1', name: 'The Yans', memberId: 'member-1', memberCount: 2 },
       }}>
         <ScansPage />
@@ -137,8 +137,8 @@ describe('ScansPage', () => {
       const url = String(input)
       if (url === '/api/family/current/members') {
         return new Response(JSON.stringify([
-          { memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true, canUseForFamilyRecommendations: true },
-          { memberId: 'member-2', displayName: 'Bob', role: 'Member', preferredLanguage: 0, isActive: true, hasAccount: false, canUseForFamilyRecommendations: true },
+          { memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true, canUseForFamilyRecommendations: true },
+          { memberId: 'member-2', displayName: 'Bob', role: 0, preferredLanguage: 0, isActive: true, hasAccount: false, canUseForFamilyRecommendations: true },
         ]), { status: 200 })
       }
       if (url === '/api/book-recognition-jobs' && init?.method === 'POST') {
@@ -163,7 +163,7 @@ describe('ScansPage', () => {
 
     render(
       <AuthSessionProvider initialSession={{
-        status: 'authenticated', user: { id: 'member-1', displayName: 'Alice', role: 'Admin' }, family: { id: 'family-1', name: 'The Yans', memberId: 'member-1', memberCount: 2 },
+        status: 'authenticated', user: { id: 'member-1', displayName: 'Alice', role: 1 }, family: { id: 'family-1', name: 'The Yans', memberId: 'member-1', memberCount: 2 },
       }}>
         <ScansPage />
       </AuthSessionProvider>,
@@ -463,7 +463,7 @@ describe('ScansPage', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url === '/api/family/current/members') {
-        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true, canUseForFamilyRecommendations: true }]), { status: 200 })
+        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true, canUseForFamilyRecommendations: true }]), { status: 200 })
       }
       if (url === '/api/book-recognition-jobs' && init?.method === 'POST') {
         return new Response(JSON.stringify({

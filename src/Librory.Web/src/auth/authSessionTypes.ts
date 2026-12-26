@@ -1,3 +1,5 @@
+import type { MemberRole } from '@/lib/apiEnums'
+
 export type AuthStatus = 'loading' | 'anonymous' | 'authenticated'
 
 export type FamilySummary = {
@@ -11,7 +13,7 @@ export type AuthUser = {
   id: string
   displayName: string
   email?: string | null
-  role?: string
+  role?: MemberRole
 }
 
 export type AuthSession = {
