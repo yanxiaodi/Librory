@@ -273,18 +273,9 @@ internal static class BookCopyEndpoints
             .Include(x => x.PurchasedByMember)
             .SingleOrDefaultAsync(x => x.Id == bookCopyId && x.FamilyId == current.FamilyId, cancellationToken);
 
-        if (copy is null)
-        {
-            return Results.NotFound();
-        }
-
-        // The auth cookie keeps the language from sign-in, so read the saved one.
-        var preferredLanguage = await db.Members
-            .Where(x => x.Id == current.MemberId && x.FamilyId == current.FamilyId)
-            .Select(x => x.PreferredLanguage)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        return Results.Ok(BookCopyResponseFactory.CreateDetail(copy, preferredLanguage));
+        return copy is null
+            ? Results.NotFound()
+            : Results.Ok(BookCopyResponseFactory.CreateDetail(copy, current.PreferredLanguage));
     }
 
     private static Task<Family?> LoadFamilyForDuplicateDetectionAsync(

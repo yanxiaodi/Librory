@@ -66,12 +66,28 @@ public sealed class LocalScanPhotoStorage : IScanPhotoStorage
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(shelfPhotoPath);
 
-        if (File.Exists(shelfPhotoPath))
+        var fullPath = Path.GetFullPath(shelfPhotoPath, _rootDirectory);
+        if (!IsInsideRoot(fullPath))
         {
-            File.Delete(shelfPhotoPath);
+            throw new InvalidOperationException("Scan photo is outside the scan storage folder and was not deleted.");
+        }
+
+        if (File.Exists(fullPath))
+        {
+            File.Delete(fullPath);
         }
 
         return Task.CompletedTask;
+    }
+
+    private bool IsInsideRoot(string fullPath)
+    {
+        var relativePath = Path.GetRelativePath(_rootDirectory, fullPath);
+
+        return !Path.IsPathRooted(relativePath)
+            && relativePath != "."
+            && relativePath != ".."
+            && !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
     }
 
     private static string TryGetExtension(string originalFileName, string contentType)

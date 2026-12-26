@@ -190,6 +190,7 @@ export const en = {
       loadFailed: 'Unable to load family members.',
       addFailed: 'Unable to add this member.',
       updateFailed: 'Unable to update this member.',
+      lastAdmin: 'A family needs at least one active admin.',
     },
   },
   invitations: {

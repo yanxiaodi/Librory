@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useLanguage } from '@/i18n/languageContext'
-import { createMember, listMembers, setMemberActive, type FamilyMember } from '@/lib/familyApi'
+import { createMember, FamilyApiError, listMembers, setMemberActive, type FamilyMember } from '@/lib/familyApi'
 
 type MembersSectionProps = { isAdmin: boolean; refreshKey?: number }
 
@@ -12,7 +12,7 @@ export function MembersSection({ isAdmin, refreshKey = 0 }: MembersSectionProps)
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<'loadFailed' | 'addFailed' | 'updateFailed' | null>(null)
+  const [error, setError] = useState<'loadFailed' | 'addFailed' | 'updateFailed' | 'lastAdmin' | null>(null)
 
   const refresh = async () => {
     setLoading(true)
@@ -48,8 +48,8 @@ export function MembersSection({ isAdmin, refreshKey = 0 }: MembersSectionProps)
     try {
       await setMemberActive(member.memberId, !member.isActive)
       await refresh()
-    } catch {
-      setError('updateFailed')
+    } catch (caught) {
+      setError(caught instanceof FamilyApiError && caught.status === 409 ? 'lastAdmin' : 'updateFailed')
     } finally {
       setSaving(false)
     }

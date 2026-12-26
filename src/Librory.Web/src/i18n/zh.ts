@@ -177,6 +177,7 @@ export const zh: Messages = {
       loadFailed: '无法加载家庭成员。',
       addFailed: '无法添加这位成员。',
       updateFailed: '无法更新这位成员。',
+      lastAdmin: '家庭里至少要有一位已启用的管理员。',
     },
   },
   invitations: {
