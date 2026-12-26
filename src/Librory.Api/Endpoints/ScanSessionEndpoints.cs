@@ -3,6 +3,7 @@ using Librory.Api.Contracts;
 using Librory.Api.Validation;
 using Librory.Application.Families;
 using Librory.Application.Metadata;
+using Librory.Application.Recognition;
 using Librory.Application.Scanning;
 using Librory.Domain.Models;
 using Librory.Infrastructure.Persistence;
@@ -14,8 +15,6 @@ namespace Librory.Api.Endpoints;
 
 internal static class ScanSessionEndpoints
 {
-    private const int MaxShelfPhotoPathLength = 400;
-
     public static IEndpointRouteBuilder MapScanSessionEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -222,6 +221,7 @@ internal static class ScanSessionEndpoints
         CreateScanSessionRequest request,
         ICurrentFamilyContextAccessor accessor,
         IScanSessionService scanSessionService,
+        IBookRecognitionJobService recognitionJobService,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -232,19 +232,11 @@ internal static class ScanSessionEndpoints
             return Results.Unauthorized();
         }
 
-        if (ApiValidation.Required(
-                new ValidationField("shelfPhotoPath", request.ShelfPhotoPath, "Shelf photo path is required."))
-            is IResult validationProblem)
-        {
-            return validationProblem;
-        }
-
-        var shelfPhotoPath = request.ShelfPhotoPath.Trim();
-        if (shelfPhotoPath.Length > MaxShelfPhotoPathLength)
+        if (request.RecognitionJobId == Guid.Empty)
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["shelfPhotoPath"] = [$"Shelf photo path must be {MaxShelfPhotoPathLength} characters or fewer."],
+                ["recognitionJobId"] = ["Recognition job id is required."],
             });
         }
 
@@ -274,13 +266,23 @@ internal static class ScanSessionEndpoints
             return Results.ValidationProblem(candidateErrors);
         }
 
+        // The photo path is deleted when the session expires, so it always comes from the stored job, never the client.
+        var recognitionJob = await recognitionJobService.GetAsync(
+            current.FamilyId,
+            request.RecognitionJobId,
+            cancellationToken);
+        if (recognitionJob is null)
+        {
+            return Results.NotFound();
+        }
+
         try
         {
             var dto = await scanSessionService.StartShelfScanAsync(
                 new ScanShelfRequest(
                     current.FamilyId,
                     ToLanguageCode(current.PreferredLanguage),
-                    shelfPhotoPath,
+                    recognitionJob.SourcePhotoPath,
                     retentionWindow,
                     request.Candidates?.Select(candidate => new ScanCandidateInput(
                             candidate.DisplayTitle,

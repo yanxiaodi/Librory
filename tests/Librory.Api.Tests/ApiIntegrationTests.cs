@@ -98,7 +98,7 @@ public sealed class ApiIntegrationTests
             "/api/family/current/members",
             new CreateMemberRequest("Should not be created", PreferredLanguage.English));
 
-        Assert.Equal(System.Net.HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class ApiIntegrationTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 3,
                 [
                     new CreateScanCandidateRequest(
@@ -257,7 +257,7 @@ public sealed class ApiIntegrationTests
 
         var created = await createResponse.Content.ReadFromJsonAsync<ScanSessionResponse>();
         Assert.NotNull(created);
-        Assert.Equal("shelf-photo.jpg", created!.ShelfPhotoPath);
+        Assert.EndsWith(".jpg", created!.ShelfPhotoPath, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(2, created.Candidates.Count);
 
         var getResponse = await client.GetAsync($"/api/family/current/scan-sessions/{created.ScanSessionId}");
@@ -268,6 +268,28 @@ public sealed class ApiIntegrationTests
         Assert.Equal(created.ScanSessionId, fetched!.ScanSessionId);
         Assert.Equal(created.ShelfPhotoPath, fetched.ShelfPhotoPath);
         Assert.Equal(created.Candidates.Count, fetched.Candidates.Count);
+    }
+
+    [Fact]
+    public async Task Scan_session_needs_a_recognition_job_from_the_current_family()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var otherClient = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        await AssertSuccessAsync(await client.PostAsync("/dev/bootstrap", content: null));
+        await AssertSuccessAsync(await otherClient.PostAsJsonAsync(
+            "/dev/auth/login",
+            new DevLoginRequest("Other Family", "Other Admin", PreferredLanguage.English)));
+
+        var pathOnly = await client.PostAsJsonAsync(
+            "/api/family/current/scan-sessions",
+            new { shelfPhotoPath = "/etc/hosts" });
+        var foreignJob = await client.PostAsJsonAsync(
+            "/api/family/current/scan-sessions",
+            new CreateScanSessionRequest(await otherClient.UploadRecognitionPhotoAsync()));
+
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, pathOnly.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, foreignJob.StatusCode);
     }
 
     [Fact]
@@ -285,7 +307,7 @@ public sealed class ApiIntegrationTests
         var response = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates: [new CreateScanCandidateRequest(
                     new string('D', 301),
                     "High",
@@ -307,7 +329,7 @@ public sealed class ApiIntegrationTests
         var response = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates: [new CreateScanCandidateRequest(
                     "Dune",
                     "High",
@@ -331,7 +353,7 @@ public sealed class ApiIntegrationTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 3,
                 [
                     new CreateScanCandidateRequest(
@@ -397,7 +419,7 @@ public sealed class ApiIntegrationTests
 
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
-            new CreateScanSessionRequest("shelf-photo.jpg", Candidates: [new CreateScanCandidateRequest("Dune", "High")]));
+            new CreateScanSessionRequest(await client.UploadRecognitionPhotoAsync(), Candidates: [new CreateScanCandidateRequest("Dune", "High")]));
         var created = await createResponse.Content.ReadFromJsonAsync<ScanSessionResponse>();
         Assert.NotNull(created);
 
@@ -424,7 +446,7 @@ public sealed class ApiIntegrationTests
 
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
-            new CreateScanSessionRequest("shelf-photo.jpg", Candidates: [new CreateScanCandidateRequest("Dune", "High")]));
+            new CreateScanSessionRequest(await client.UploadRecognitionPhotoAsync(), Candidates: [new CreateScanCandidateRequest("Dune", "High")]));
         var created = await createResponse.Content.ReadFromJsonAsync<ScanSessionResponse>();
         Assert.NotNull(created);
 
@@ -478,7 +500,7 @@ public sealed class ApiIntegrationTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 3,
                 [
                     new CreateScanCandidateRequest(
@@ -537,7 +559,7 @@ public sealed class ApiIntegrationTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 3,
                 [
                     new CreateScanCandidateRequest(
@@ -578,7 +600,7 @@ public sealed class ApiIntegrationTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 3,
                 [
                     new CreateScanCandidateRequest(
@@ -627,7 +649,7 @@ public sealed class ApiIntegrationTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 3,
                 [
                     new CreateScanCandidateRequest(
@@ -670,7 +692,7 @@ public sealed class ApiIntegrationTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf-photo.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 3,
                 [
                     new CreateScanCandidateRequest(
