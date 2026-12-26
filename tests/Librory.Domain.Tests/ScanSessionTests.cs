@@ -112,7 +112,6 @@ public class ScanSessionTests
         var candidate = ScanCandidate.Create(
             "Charlotte's Web",
             author: "E. B. White",
-            recommendationScore: 0.92m,
             isAlreadyOwned: true,
             duplicateMessage: "Already owned by the family",
             confidenceLabel: "High");
@@ -124,7 +123,6 @@ public class ScanSessionTests
         Assert.Same(candidate, session.Candidates[0]);
         Assert.Equal("Charlotte's Web", session.Candidates[0].DisplayTitle);
         Assert.Equal("E. B. White", session.Candidates[0].Author);
-        Assert.Equal(0.92m, session.Candidates[0].RecommendationScore);
         Assert.True(session.Candidates[0].IsAlreadyOwned);
         Assert.Equal("Already owned by the family", session.Candidates[0].DuplicateMessage);
         Assert.Equal("High", session.Candidates[0].ConfidenceLabel);
@@ -142,14 +140,12 @@ public class ScanSessionTests
             "Charlotte's Web",
             confidenceLabel: "High",
             author: "E. B. White",
-            recommendationScore: 0.92m,
             isAlreadyOwned: true,
             duplicateMessage: "Already owned by the family");
         var secondCandidate = ScanCandidate.Create(
             "Matilda",
             confidenceLabel: "Medium",
             author: "Roald Dahl",
-            recommendationScore: 0.78m,
             duplicateMessage: "Different edition available");
 
         session.AddCandidate(firstCandidate);
@@ -160,13 +156,11 @@ public class ScanSessionTests
             "  The Spider and the Pig  ",
             confidenceLabel: "  Medium  ",
             author: "  E. B. White  ",
-            recommendationScore: 0.87m,
             isAlreadyOwned: false,
             duplicateMessage: "  Recheck duplicate after correction  ");
 
         Assert.Equal("The Spider and the Pig", firstCandidate.DisplayTitle);
         Assert.Equal("E. B. White", firstCandidate.Author);
-        Assert.Equal(0.87m, firstCandidate.RecommendationScore);
         Assert.False(firstCandidate.IsAlreadyOwned);
         Assert.Equal("Recheck duplicate after correction", firstCandidate.DuplicateMessage);
         Assert.Equal("Medium", firstCandidate.ConfidenceLabel);

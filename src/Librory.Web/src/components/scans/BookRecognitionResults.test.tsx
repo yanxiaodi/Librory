@@ -61,7 +61,6 @@ const persistedCandidate: ScanCandidateResponse = {
   id: 'candidate-1',
   displayTitle: 'Dune',
   author: 'Frank Herbert',
-  recommendationScore: null,
   isAlreadyOwned: false,
   duplicateMessage: null,
   confidenceLabel: 'DUNE',

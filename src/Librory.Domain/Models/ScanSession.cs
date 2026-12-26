@@ -91,7 +91,6 @@ public sealed class ScanSession
         string displayTitle,
         string confidenceLabel,
         string? author = null,
-        decimal recommendationScore = 0m,
         bool isAlreadyOwned = false,
         string? duplicateMessage = null,
         PreferredLanguage? detectedLanguage = null)
@@ -101,7 +100,6 @@ public sealed class ScanSession
             displayTitle,
             confidenceLabel,
             author,
-            recommendationScore,
             isAlreadyOwned,
             duplicateMessage,
             detectedLanguage);

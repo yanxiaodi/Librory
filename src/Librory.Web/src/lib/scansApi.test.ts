@@ -14,7 +14,6 @@ describe('scansApi', () => {
         displayTitle: 'Dune',
         confidenceLabel: 'DUNE',
         author: 'Frank Herbert',
-        recommendationScore: 0.94,
         detectedLanguage: 0,
       }],
     }

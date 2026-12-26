@@ -206,7 +206,8 @@ internal static class BookRecognitionJobEndpoints
                         metadata.Isbn10,
                         metadata.Isbn13,
                         metadata.ThumbnailUrl,
-                        metadata.InfoUrl))
+                        metadata.InfoUrl,
+                        metadata.Categories))
                     .ToList()))
             .ToList();
 

@@ -70,7 +70,7 @@ public sealed class GoogleBooksMetadataSearchService : IBookMetadataSearchServic
         query.Append("&orderBy=relevance");
         query.Append("&printType=books");
         query.Append("&maxResults=").Append(maxResults);
-        query.Append("&fields=").Append(Uri.EscapeDataString("totalItems,items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,language,description,industryIdentifiers(type,identifier),imageLinks/thumbnail,infoLink))"));
+        query.Append("&fields=").Append(Uri.EscapeDataString("totalItems,items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,language,description,industryIdentifiers(type,identifier),categories,imageLinks/thumbnail,infoLink))"));
 
         if (!string.IsNullOrWhiteSpace(language))
         {
@@ -110,7 +110,14 @@ public sealed class GoogleBooksMetadataSearchService : IBookMetadataSearchServic
             TrimToNull(isbn10),
             TrimToNull(isbn13),
             TrimToNull(volumeInfo.ImageLinks?.Thumbnail),
-            TrimToNull(volumeInfo.InfoLink));
+            TrimToNull(volumeInfo.InfoLink),
+            // Clients send matches back when they save a scan, so stay within the limits that saving accepts.
+            (volumeInfo.Categories ?? [])
+                .Where(category => !string.IsNullOrWhiteSpace(category))
+                .Select(category => category.Trim())
+                .Where(category => category.Length <= BookMetadataCandidate.MaxCategoryLength)
+                .Take(BookMetadataCandidate.MaxCategoryCount)
+                .ToList());
     }
 
     private static string? TrimToNull(string? value)
@@ -136,7 +143,8 @@ public sealed class GoogleBooksMetadataSearchService : IBookMetadataSearchServic
         [property: JsonPropertyName("description")] string? Description,
         [property: JsonPropertyName("industryIdentifiers")] IReadOnlyList<GoogleBooksIndustryIdentifier>? IndustryIdentifiers,
         [property: JsonPropertyName("imageLinks")] GoogleBooksImageLinks? ImageLinks,
-        [property: JsonPropertyName("infoLink")] string? InfoLink);
+        [property: JsonPropertyName("infoLink")] string? InfoLink,
+        [property: JsonPropertyName("categories")] IReadOnlyList<string>? Categories);
 
     private sealed record GoogleBooksIndustryIdentifier(
         [property: JsonPropertyName("type")] string Type,

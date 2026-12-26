@@ -44,7 +44,6 @@ public static class ScanSessionRecorder
             input.DisplayTitle,
             input.ConfidenceLabel,
             input.Author,
-            input.RecommendationScore,
             input.IsAlreadyOwned || duplicateDetection.HasPotentialDuplicate,
             duplicateMessage,
             input.DetectedLanguage,

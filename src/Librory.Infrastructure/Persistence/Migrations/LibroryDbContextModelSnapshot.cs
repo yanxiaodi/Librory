@@ -305,6 +305,46 @@ namespace Librory.Infrastructure.Persistence.Migrations
                     b.ToTable("members", "librory");
                 });
 
+            modelBuilder.Entity("Librory.Domain.Models.RecommendationJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeaseId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("ScanSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScanSessionId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "UpdatedAt");
+
+                    b.ToTable("recommendation_jobs", "librory");
+                });
+
             modelBuilder.Entity("Librory.Domain.Models.RecommendationProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -419,10 +459,6 @@ namespace Librory.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("RecognitionRank")
                         .HasColumnType("integer");
-
-                    b.Property<decimal?>("RecommendationScore")
-                        .HasPrecision(5, 4)
-                        .HasColumnType("numeric(5,4)");
 
                     b.Property<Guid>("ScanSessionId")
                         .HasColumnType("uuid");
@@ -849,6 +885,15 @@ namespace Librory.Infrastructure.Persistence.Migrations
                     b.Navigation("Family");
 
                     b.Navigation("UserAccount");
+                });
+
+            modelBuilder.Entity("Librory.Domain.Models.RecommendationJob", b =>
+                {
+                    b.HasOne("Librory.Domain.Models.ScanSession", null)
+                        .WithOne()
+                        .HasForeignKey("Librory.Domain.Models.RecommendationJob", "ScanSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Librory.Domain.Models.RecommendationProfile", b =>

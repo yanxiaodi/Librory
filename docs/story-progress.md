@@ -4,7 +4,7 @@
 
 | Story | Title | Status | Code evidence | What is still missing |
 | --- | --- | --- | --- | --- |
-| 21 | Personalized Scan Recommendations | Designed | Profiles, target member, and a nullable `RecommendationScore` are present | Nothing calculates a score or reasons |
+| 21 | Personalized Scan Recommendations | In progress | Slice 1 scores scanned books from saved preferences, with reasons in English and Chinese | Slice 2 (AI) is not started. Genre matches are limited by the broad Google Books categories |
 | 07 | Wishlist | API done | Wishlist domain, API, and tests are present | No wishlist screens in the web app |
 
 ## Already Implemented
@@ -38,4 +38,4 @@
 - Use the code evidence column to verify the status against the repository, not just the story docs.
 - If a story has code evidence but no delivery note, it is still treated as done here only when the code and tests are present.
 - Scan-to-intake is already possible as separate steps: create a scan session, correct or resolve candidates, and record a manual intake.
-- AI recommendation work is represented by stories 06, 13, 15, and 16, but it is not a single end-to-end recommendation engine yet.
+- Recommendations use saved preferences only. AI recommendations are Story 21, slice 2.

@@ -22,7 +22,8 @@ public static class BookMetadataResponseFactory
                 candidate.Isbn10,
                 candidate.Isbn13,
                 candidate.ThumbnailUrl,
-                candidate.InfoUrl))
+                candidate.InfoUrl,
+                candidate.Categories))
             .ToList();
 
         return new BookMetadataSearchResponse(result.Query, result.TotalItems, candidates);

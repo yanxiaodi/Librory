@@ -4,8 +4,8 @@
 
 Tell the user which scanned books suit the selected family member, and why, while they are still standing at the shelf.
 
-Members can already save preferences (Stories 06 and 15) and scans already have a target member (Story 16), but nothing
-calculates a recommendation.
+Members can already save preferences (Stories 06 and 15) and scans already have a target member (Story 16). This story
+uses both to recommend books.
 
 ## Scope
 
@@ -38,16 +38,34 @@ Scan results appear first. Recommendations arrive later and are merged by candid
 pattern as book recognition. A failed recommendation never blocks reviewing or buying.
 
 Unlike recognition jobs, a recommendation job must recover when the API restarts while it is running. Give a running job
-a lease that expires, so another attempt can pick it up, and mark it failed after a few attempts.
+a lease that expires, so another attempt can pick it up, and mark it failed after a few attempts. An attempt that lost its
+lease cannot save its result.
+
+Each scan session has one job, which is queued again when its results are outdated. Results are stored with the job, not
+on the candidate, so there is one place to update and check.
 
 ### Rules
+
+Every book starts at 0.5. From 0.7 it is "strong", from 0.4 "possible", and below that "weak".
 
 - An excluded author, genre, or style caps the result at "weak".
 - A clear age mismatch lowers the score.
 - A favorite author, genre, or style, or a preferred language, raises it. Author is a supporting signal, not a
   requirement.
 - Missing book data gives no signal for that rule. It is never treated as a mismatch.
+- When no rule applies, the book has no score. The app says that it found no link to the preferences.
 - Owning the book does not change the score. The duplicate warning stays separate.
+
+Genres, styles, and the intended reader come from the categories of the candidate's first metadata match. Google Books
+often returns only a broad category such as "Juvenile Fiction", so many books have no genre signal until slice 2. Only
+children's and young adult categories say anything about age, and an older reader is never a mismatch for a young adult
+book. Members type genres and styles freely, so the rules accept common English and Chinese names.
+
+### Languages
+
+Each reason is stored as a code and, where needed, a value such as the genre or author. The web app turns it into
+English or Chinese text, so one saved result works for every reader. Slice 2 must decide how AI-written reasons support
+both languages.
 
 If the target member has no usable preferences, return no score and show a prompt to set them up.
 
@@ -60,32 +78,34 @@ Check every returned candidate id and score before saving.
 ### Privacy
 
 - Use another member's profile only under the access rules from Story 16. When a profile is not allowed, do not score
-  with it.
+  with it. Check this again for each reader, because the whole family can open a scan.
 - Send private notes to AI only when the profile owner has turned on `UsePrivateNotesInFamilyRecommendations`.
 - Reasons must not quote or reveal private notes. If notes influenced a result shown to someone else, use a generic
   reason.
 
 ### Stale results
 
-Save the candidate version, profile version, note-consent state, and model and prompt version with each result. Discard a
-result when the candidate was changed, removed, or purchased, the profile or consent changed, or the session expired.
+Save a fingerprint with each result: a hash of the rules version and of all preferences and book data that the rules read.
+Return a result only when its fingerprint still matches and the book is still in the scan and not purchased. Slice 2 adds
+the note-consent state and the model and prompt version to the fingerprint.
 
 ## API Design
 
 - `POST /api/family/current/scan-sessions/{scanSessionId}/recommendations` starts a job, or returns the current one when
   nothing has changed.
-- `GET` on the same path returns the job status and results by candidate id.
+- `GET` on the same path returns the status and the results by candidate id. The status also says when the target member
+  has no usable preferences or does not share them.
 - Both return `404` for an expired session or another family's session.
 
-`ScanCandidate.RecommendationScore` already exists, from 0 to 1. Candidate requests currently accept a score from the
-client. This story removes that input so only the server can set it.
+Slice 1 removes `ScanCandidate.RecommendationScore` and the matching request and response fields. They let the client
+supply a score, and nothing used them.
 
 ## UI Design
 
 - Show a strength label (strong, possible, or weak) with one or two reasons, not a bare number.
 - Show "Checking fit for ..." while the job runs, and keep every other action usable.
-- Never reorder the list automatically once the user has started editing, removing, or buying. Sorting by best match is
-  the user's choice.
+- Never reorder the list automatically. "Best match first" sorts once when the user selects it.
+- Hide a book's result while its title is being corrected.
 
 ## Testing
 
@@ -103,7 +123,8 @@ Add coverage for:
 
 - Stories 06, 15, and 16 for preferences, access rules, and the target member
 - Story 18 for the AI setup and job pattern
-- Genre and style data for books. The metadata lookup does not request categories yet, so slice 1 must add them.
+- Story 08 for English and Chinese text
+- Book categories, which slice 1 adds to the metadata lookup. Scans saved earlier have none.
 
 ## Story Boundary
 

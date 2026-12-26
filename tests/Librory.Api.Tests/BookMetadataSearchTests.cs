@@ -77,6 +77,8 @@ public sealed class BookMetadataSearchTests
         Assert.Equal("J.R.R. Tolkien", candidate.Authors[0]);
         Assert.Equal("9780000000002", candidate.Isbn13);
         Assert.Equal("https://books.google.com/books?id=volume-1", candidate.InfoUrl);
+        Assert.Equal(["Juvenile Fiction"], candidate.Categories);
+        Assert.Contains("categories", Uri.UnescapeDataString(handler.LastRequestUri!.Query));
 
         Assert.NotNull(handler.LastRequestUri);
         Assert.Equal("/books/v1/volumes", handler.LastRequestUri!.AbsolutePath);
@@ -204,6 +206,7 @@ public sealed class BookMetadataSearchTests
                                 thumbnail = "https://example.com/thumb.jpg",
                             },
                             infoLink = "https://books.google.com/books?id=volume-1",
+                            categories = new[] { " Juvenile Fiction ", "", new string('x', 201) },
                         },
                     },
                 },

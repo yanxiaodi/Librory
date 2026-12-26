@@ -17,6 +17,7 @@ public sealed class LibroryDbContext(DbContextOptions<LibroryDbContext> options)
     public DbSet<ScanCandidate> ScanCandidates => Set<ScanCandidate>();
     public DbSet<RecommendationProfile> RecommendationProfiles => Set<RecommendationProfile>();
     public DbSet<BookRecognitionJob> BookRecognitionJobs => Set<BookRecognitionJob>();
+    public DbSet<RecommendationJob> RecommendationJobs => Set<RecommendationJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

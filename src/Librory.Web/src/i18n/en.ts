@@ -1,4 +1,4 @@
-import { FamilyInvitationStatus, MemberRole } from '@/lib/apiEnums'
+import { FamilyInvitationStatus, MemberRole, RecommendationReasonCode, RecommendationStrength } from '@/lib/apiEnums'
 import type { ThemeName } from '@/theme/themeTypes'
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
@@ -14,6 +14,25 @@ const invitationStatuses: Record<FamilyInvitationStatus, string> = {
   [FamilyInvitationStatus.Expired]: 'Expired',
   [FamilyInvitationStatus.Revoked]: 'Revoked',
   [FamilyInvitationStatus.Superseded]: 'Replaced',
+}
+
+const recommendationStrengths: Record<RecommendationStrength, string> = {
+  [RecommendationStrength.Weak]: 'Weak match',
+  [RecommendationStrength.Possible]: 'Possible match',
+  [RecommendationStrength.Strong]: 'Strong match',
+}
+
+const recommendationReasons: Record<RecommendationReasonCode, (value: string) => string> = {
+  [RecommendationReasonCode.ExcludedAuthor]: author => `Excluded author: ${author}`,
+  [RecommendationReasonCode.ExcludedGenre]: genre => `Excluded genre: ${genre}`,
+  [RecommendationReasonCode.ExcludedStyle]: style => `Excluded style: ${style}`,
+  [RecommendationReasonCode.ForYoungerReaders]: () => 'Written for younger readers',
+  [RecommendationReasonCode.ForOlderReaders]: () => 'Written for older readers',
+  [RecommendationReasonCode.FavoriteGenre]: genre => `Favorite genre: ${genre}`,
+  [RecommendationReasonCode.FavoriteStyle]: style => `Favorite style: ${style}`,
+  [RecommendationReasonCode.FavoriteAuthor]: author => `Favorite author: ${author}`,
+  [RecommendationReasonCode.PreferredLanguage]: () => 'In a preferred language',
+  [RecommendationReasonCode.AgeFits]: () => 'Suits the reading age',
 }
 
 const themeNames: Record<ThemeName, string> = {
@@ -344,6 +363,17 @@ export const en = {
       sessionFailed: 'The latest scan could not be loaded.',
       uploadFailed: 'Book recognition upload failed.',
     },
+  },
+  recommendations: {
+    running: (name: string) => `Checking fit for ${name || 'the current member'}…`,
+    failed: 'The fit of these books could not be checked. You can still review and buy them.',
+    noPreferences: (name: string) => `Add reading preferences for ${name || 'the current member'} to see which books fit.`,
+    setUp: 'Set up preferences',
+    notAllowed: (name: string) => `${name || 'This member'} does not share reading preferences, so fit is not shown.`,
+    sort: 'Best match first',
+    noSignal: 'No link to the reading preferences found.',
+    strengths: recommendationStrengths,
+    reasons: recommendationReasons,
   },
   results: {
     title: 'Recognized candidates',

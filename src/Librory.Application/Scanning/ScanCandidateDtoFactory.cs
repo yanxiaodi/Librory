@@ -18,7 +18,6 @@ public static class ScanCandidateDtoFactory
             candidate.Id,
             candidate.DisplayTitle,
             candidate.Author,
-            null,
             candidate.IsAlreadyOwned || duplicateDetection?.HasPotentialDuplicate == true,
             candidate.DuplicateMessage ?? duplicateDetection?.FollowUpHint,
             candidate.ConfidenceLabel,

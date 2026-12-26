@@ -19,7 +19,7 @@ describe('ScansPage', () => {
       targetMemberId: 'member-1', targetMemberDisplayName: 'Alice', targetProfileAvailable: false, targetProfileUsed: false,
       inferredLanguage: null, hasMixedLanguages: false,
       candidates: [{
-        id: 'candidate-1', displayTitle: 'Dune', author: null, recommendationScore: null, isAlreadyOwned: false,
+        id: 'candidate-1', displayTitle: 'Dune', author: null, isAlreadyOwned: false,
         duplicateMessage: null, confidenceLabel: 'High', detectedLanguage: null, recognitionRank: 940, metadataSnapshot: null,
         purchaseStatus: 1, purchasedBookCopyId: 'copy-1', purchaseRequestId: 'request-1', purchasedAt: '2026-09-16T00:00:00Z', purchase: null,
       }],
@@ -57,12 +57,12 @@ describe('ScansPage', () => {
       inferredLanguage: null, hasMixedLanguages: false,
       candidates: [
         {
-          id: 'candidate-1', displayTitle: 'Dune', author: 'Frank Herbert', recommendationScore: null, isAlreadyOwned: false,
+          id: 'candidate-1', displayTitle: 'Dune', author: 'Frank Herbert', isAlreadyOwned: false,
           duplicateMessage: null, confidenceLabel: 'High', detectedLanguage: null, recognitionRank: 940, metadataSnapshot: { schemaVersion: 1, evidenceText: 'DUNE', matches: [] },
           purchaseStatus: 0, purchasedBookCopyId: null, purchaseRequestId: null, purchasedAt: null, purchase: null,
         },
         {
-          id: 'candidate-2', displayTitle: 'Matilda', author: 'Roald Dahl', recommendationScore: null, isAlreadyOwned: false,
+          id: 'candidate-2', displayTitle: 'Matilda', author: 'Roald Dahl', isAlreadyOwned: false,
           duplicateMessage: null, confidenceLabel: 'High', detectedLanguage: null, recognitionRank: 900, metadataSnapshot: { schemaVersion: 1, evidenceText: 'MATILDA', matches: [] },
           purchaseStatus: 0, purchasedBookCopyId: null, purchaseRequestId: null, purchasedAt: null, purchase: null,
         },
@@ -183,7 +183,6 @@ describe('ScansPage', () => {
       targetMemberId: 'member-2',
       candidates: [{ displayTitle: 'Dune', confidenceLabel: 'High', author: 'Frank Herbert', detectedLanguage: 0, recognitionEvidence: longEvidence }],
     })
-    expect((sessionPayload?.candidates as Array<Record<string, unknown>>)[0]).not.toHaveProperty('recommendationScore')
   })
 
   it('uploads a shelf photo and renders recognized candidates after polling', async () => {
@@ -453,7 +452,7 @@ describe('ScansPage', () => {
     const session = {
       scanSessionId: 'scan-1', familyId: 'family-1', shelfPhotoPath: '/tmp/Librory/scan-uploads/shelf.jpg',
       candidates: [{
-        id: 'candidate-1', displayTitle: 'Dune', author: null, recommendationScore: null, isAlreadyOwned: false,
+        id: 'candidate-1', displayTitle: 'Dune', author: null, isAlreadyOwned: false,
         duplicateMessage: null, confidenceLabel: 'DUNE', detectedLanguage: null, recognitionRank: 940,
         metadataSnapshot: null, purchaseStatus: 0, purchasedBookCopyId: null, purchaseRequestId: null, purchasedAt: null, purchase: null,
       }],

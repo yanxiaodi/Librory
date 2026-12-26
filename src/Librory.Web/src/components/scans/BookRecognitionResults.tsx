@@ -15,6 +15,9 @@ import {
   type ScanPurchaseResponse,
 } from '@/lib/scansApi'
 import type { FamilyMember } from '@/lib/familyApi'
+import { CandidateFit } from './CandidateFit'
+import { RecommendationNotice } from './RecommendationNotice'
+import type { ScanRecommendations } from './useScanRecommendations'
 
 interface BookRecognitionResultsProps {
   job: BookRecognitionJobResponse
@@ -24,10 +27,15 @@ interface BookRecognitionResultsProps {
   persistedCandidates?: ScanCandidateResponse[]
   members?: FamilyMember[]
   scanTargetMemberId?: string | null
+  recommendations?: ScanRecommendations | null
+  recommendationMemberName?: string
   persistencePending?: boolean
   onMetadataMatchesChange?: (candidateId: string, matches: BookMetadataCandidateResponse[]) => Promise<void>
   onPurchaseComplete?: (candidateId: string, response: ScanPurchaseResponse) => void
 }
+
+// Books without a score sort below possible matches and above weak ones.
+const UNSCORED_SORT_VALUE = 0.39
 
 type CandidatePurchaseState = 'idle' | 'searching' | 'purchasing' | 'purchased' | 'error'
 type CandidateError = { key: keyof Messages['results']['errors']; cause?: unknown }
@@ -61,6 +69,8 @@ export function BookRecognitionResults({
   persistedCandidates = [],
   members = [],
   scanTargetMemberId,
+  recommendations,
+  recommendationMemberName = '',
   persistencePending = false,
   onMetadataMatchesChange,
   onPurchaseComplete,
@@ -133,6 +143,12 @@ export function BookRecognitionResults({
     }
 
     onCandidatesChange?.(current => current.filter(candidate => candidate.candidateId !== candidateId))
+  }
+
+  // Sorts once, so that books do not move while the person is editing or buying.
+  const sortByBestMatch = () => {
+    const score = (candidateId: string) => recommendations?.byCandidateId.get(candidateId)?.score ?? UNSCORED_SORT_VALUE
+    onCandidatesChange?.(current => [...current].sort((a, b) => score(b.candidateId) - score(a.candidateId)))
   }
 
   const updateSearchText = (candidateId: string, value: string) => {
@@ -312,6 +328,9 @@ export function BookRecognitionResults({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
+          {recommendations && candidates.length > 0 ? (
+            <RecommendationNotice recommendations={recommendations} memberName={recommendationMemberName} onSort={sortByBestMatch} />
+          ) : null}
           {isFailed ? (
             <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-sunken)] px-4 py-3">
               <p className="text-sm font-medium text-[var(--text-primary)]">{t.results.failed}</p>
@@ -326,6 +345,7 @@ export function BookRecognitionResults({
               const purchaseState = purchaseStateByCandidateId[candidate.candidateId] ?? (persisted?.purchaseStatus === 1 ? 'purchased' : 'idle')
               const duplicate = duplicateByCandidateId[candidate.candidateId]
               const selectedMatch = candidate.metadataMatches[selectedMatchIndex] ?? candidate.metadataMatches[0]
+              const recommendation = recommendations?.byCandidateId.get(candidate.candidateId)
               const metadataSearchRequired = metadataSearchRequiredByCandidateId[candidate.candidateId] === true
               const defaultTime = purchaseTimeByCandidateId[candidate.candidateId]
                 ?? (purchaseTimeDefaultByCandidateId.current[candidate.candidateId] ??= localDateTimeValue())
@@ -353,6 +373,7 @@ export function BookRecognitionResults({
                       {t.results.remove}
                     </Button>
                   </div>
+                  {recommendation && !metadataSearchRequired && purchaseState !== 'purchased' ? <CandidateFit recommendation={recommendation} /> : null}
                   <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.results.evidence(candidate.evidenceText)}</p>
                   {persisted?.duplicateMessage || persisted?.isAlreadyOwned ? (
                     <div className="mt-2 rounded-[var(--radius-md)] border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3 text-sm text-[var(--text-secondary)]">

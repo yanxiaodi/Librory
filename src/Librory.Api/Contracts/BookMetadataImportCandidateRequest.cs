@@ -13,4 +13,5 @@ public sealed record BookMetadataImportCandidateRequest(
     string? Isbn10,
     string? Isbn13,
     string? ThumbnailUrl,
-    string? InfoUrl);
+    string? InfoUrl,
+    IReadOnlyList<string>? Categories = null);

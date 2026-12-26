@@ -28,7 +28,6 @@ public class ScanContractTests
             Guid.NewGuid(),
             "Charlotte's Web",
             "E. B. White",
-            0.92m,
             true,
             "Already owned by the family",
             "High");

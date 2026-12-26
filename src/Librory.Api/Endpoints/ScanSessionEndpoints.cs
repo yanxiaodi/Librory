@@ -288,7 +288,6 @@ internal static class ScanSessionEndpoints
                             candidate.DisplayTitle,
                             candidate.ConfidenceLabel,
                             candidate.Author,
-                            candidate.RecommendationScore,
                             candidate.IsAlreadyOwned,
                             candidate.DuplicateMessage,
                             candidate.DetectedLanguage,
@@ -481,7 +480,6 @@ internal static class ScanSessionEndpoints
                     request.DisplayTitle,
                     request.ConfidenceLabel,
                     request.Author,
-                    request.RecommendationScore,
                     request.IsAlreadyOwned,
                     request.DuplicateMessage,
                     request.RecognitionEvidence,
@@ -708,7 +706,6 @@ internal static class ScanSessionEndpoints
                 candidate.Id,
                 candidate.DisplayTitle,
                 candidate.Author,
-                candidate.RecommendationScore,
                 candidate.IsAlreadyOwned,
                 candidate.DuplicateMessage,
                 candidate.ConfidenceLabel,
@@ -848,7 +845,8 @@ internal static class ScanSessionEndpoints
             request.Isbn10,
             request.Isbn13,
             request.ThumbnailUrl,
-            request.InfoUrl);
+            request.InfoUrl,
+            request.Categories);
     }
 
     private static ScanCandidateMetadataSnapshotResponse? ToMetadataSnapshotResponse(
@@ -873,7 +871,8 @@ internal static class ScanSessionEndpoints
                         candidate.Isbn10,
                         candidate.Isbn13,
                         candidate.ThumbnailUrl,
-                        candidate.InfoUrl))
+                        candidate.InfoUrl,
+                        candidate.Categories))
                     .ToList());
     }
 }

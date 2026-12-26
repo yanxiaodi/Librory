@@ -11,3 +11,23 @@ export type ProfileVisibility = (typeof ProfileVisibility)[keyof typeof ProfileV
 
 export const FamilyInvitationStatus = { Pending: 0, Accepted: 1, Expired: 2, Revoked: 3, Superseded: 4 } as const
 export type FamilyInvitationStatus = (typeof FamilyInvitationStatus)[keyof typeof FamilyInvitationStatus]
+
+export const RecommendationStatus = { NotStarted: 0, Running: 1, Ready: 2, Failed: 3, NoPreferences: 4, ProfileNotAllowed: 5 } as const
+export type RecommendationStatus = (typeof RecommendationStatus)[keyof typeof RecommendationStatus]
+
+export const RecommendationStrength = { Weak: 0, Possible: 1, Strong: 2 } as const
+export type RecommendationStrength = (typeof RecommendationStrength)[keyof typeof RecommendationStrength]
+
+export const RecommendationReasonCode = {
+  ExcludedAuthor: 0,
+  ExcludedGenre: 1,
+  ExcludedStyle: 2,
+  ForYoungerReaders: 3,
+  ForOlderReaders: 4,
+  FavoriteGenre: 5,
+  FavoriteStyle: 6,
+  FavoriteAuthor: 7,
+  PreferredLanguage: 8,
+  AgeFits: 9,
+} as const
+export type RecommendationReasonCode = (typeof RecommendationReasonCode)[keyof typeof RecommendationReasonCode]

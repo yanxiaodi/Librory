@@ -7,7 +7,6 @@ public sealed class ScanCandidate
     public string DisplayTitle { get; private set; } = string.Empty;
     public string? Author { get; private set; }
     public int RecognitionRank { get; private set; }
-    public decimal? RecommendationScore { get; private set; }
     public bool IsAlreadyOwned { get; private set; }
     public string? DuplicateMessage { get; private set; }
     public string ConfidenceLabel { get; private set; } = string.Empty;
@@ -23,20 +22,18 @@ public sealed class ScanCandidate
         string displayTitle,
         string confidenceLabel,
         string? author = null,
-        decimal? recommendationScore = null,
         bool isAlreadyOwned = false,
         string? duplicateMessage = null,
         PreferredLanguage? detectedLanguage = null,
         int recognitionRank = 0)
     {
-        Validate(displayTitle, confidenceLabel, recommendationScore, recognitionRank);
+        Validate(displayTitle, confidenceLabel, recognitionRank);
 
         return new ScanCandidate
         {
             DisplayTitle = displayTitle.Trim(),
             Author = Normalize(author),
             RecognitionRank = recognitionRank,
-            RecommendationScore = recommendationScore,
             IsAlreadyOwned = isAlreadyOwned,
             DuplicateMessage = Normalize(duplicateMessage),
             ConfidenceLabel = confidenceLabel.Trim(),
@@ -51,14 +48,13 @@ public sealed class ScanCandidate
         string displayTitle,
         string confidenceLabel,
         string? author = null,
-        decimal? recommendationScore = null,
         bool isAlreadyOwned = false,
         string? duplicateMessage = null,
         PreferredLanguage? detectedLanguage = null,
         int? recognitionRank = null)
     {
         EnsurePending();
-        Validate(displayTitle, confidenceLabel, recommendationScore, recognitionRank);
+        Validate(displayTitle, confidenceLabel, recognitionRank);
 
         DisplayTitle = displayTitle.Trim();
         Author = Normalize(author);
@@ -66,7 +62,6 @@ public sealed class ScanCandidate
         {
             RecognitionRank = recognitionRank.Value;
         }
-        RecommendationScore = recommendationScore;
         IsAlreadyOwned = isAlreadyOwned;
         DuplicateMessage = Normalize(duplicateMessage);
         ConfidenceLabel = confidenceLabel.Trim();
@@ -145,18 +140,10 @@ public sealed class ScanCandidate
         }
     }
 
-    private static void Validate(string displayTitle, string confidenceLabel, decimal? recommendationScore, int? recognitionRank)
+    private static void Validate(string displayTitle, string confidenceLabel, int? recognitionRank)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayTitle);
         ArgumentException.ThrowIfNullOrWhiteSpace(confidenceLabel);
-
-        if (recommendationScore is < 0m or > 1m)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(recommendationScore),
-                recommendationScore,
-                "Recommendation score must be between 0 and 1.");
-        }
 
         if (recognitionRank < 0)
         {

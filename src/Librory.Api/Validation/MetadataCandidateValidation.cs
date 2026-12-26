@@ -1,4 +1,5 @@
 using Librory.Api.Contracts;
+using Librory.Application.Metadata;
 
 namespace Librory.Api.Validation;
 
@@ -17,6 +18,8 @@ internal static class MetadataCandidateValidation
     public const int MaxDescriptionLength = 4000;
     public const int MaxIsbnLength = 32;
     public const int MaxUrlLength = 2000;
+    public const int MaxCategoryCount = BookMetadataCandidate.MaxCategoryCount;
+    public const int MaxCategoryLength = BookMetadataCandidate.MaxCategoryLength;
 
     public static Dictionary<string, string[]> Validate(
         BookMetadataImportCandidateRequest candidate,
@@ -66,6 +69,22 @@ internal static class MetadataCandidateValidation
                 .Where(author => !string.IsNullOrWhiteSpace(author))
                 .Select(author => author.Trim()));
             AddMaxLength(errors, $"{keyPrefix}.authors", canonicalAuthor, MaxAuthorLength);
+        }
+
+        if (candidate.Categories is { Count: > MaxCategoryCount })
+        {
+            Add(errors, $"{keyPrefix}.categories", $"Metadata categories must contain {MaxCategoryCount} entries or fewer.");
+        }
+
+        for (var index = 0; index < (candidate.Categories?.Count ?? 0); index++)
+        {
+            var category = candidate.Categories![index];
+            if (string.IsNullOrWhiteSpace(category))
+            {
+                Add(errors, $"{keyPrefix}.categories[{index}]", "Category entries must not be blank.");
+            }
+
+            AddMaxLength(errors, $"{keyPrefix}.categories[{index}]", category, MaxCategoryLength);
         }
 
         return errors.ToDictionary(
