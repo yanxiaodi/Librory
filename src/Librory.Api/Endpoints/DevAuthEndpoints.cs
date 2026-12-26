@@ -86,35 +86,18 @@ internal static class DevAuthEndpoints
 
         var family = await db.Families
             .Include(x => x.Members)
-            .SingleOrDefaultAsync(x => x.Name == normalizedFamilyName, cancellationToken);
+            .OrderBy(x => x.Id)
+            .FirstOrDefaultAsync(x => x.Name == normalizedFamilyName, cancellationToken);
 
         if (family is null)
         {
-            try
-            {
-                family = Family.Create(normalizedFamilyName);
-                var createdMember = family.AddMember(normalizedMemberDisplayName, MemberRole.Admin, request.PreferredLanguage);
+            family = Family.Create(normalizedFamilyName);
+            var createdMember = family.AddMember(normalizedMemberDisplayName, MemberRole.Admin, request.PreferredLanguage);
 
-                db.Families.Add(family);
-                await db.SaveChangesAsync(cancellationToken);
+            db.Families.Add(family);
+            await db.SaveChangesAsync(cancellationToken);
 
-                return await SignInAsync(httpContext, family, createdMember);
-            }
-            catch (DbUpdateException)
-            {
-                var resolved = await ReloadFamilyMemberAsync(
-                    db,
-                    normalizedFamilyName,
-                    normalizedMemberDisplayName,
-                    cancellationToken);
-
-                if (resolved is not null)
-                {
-                    return await SignInAsync(httpContext, resolved.Value.family, resolved.Value.member);
-                }
-
-                throw;
-            }
+            return await SignInAsync(httpContext, family, createdMember);
         }
 
         var existingMember = family.Members.SingleOrDefault(x => x.DisplayName == normalizedMemberDisplayName);
@@ -155,7 +138,8 @@ internal static class DevAuthEndpoints
 
         var family = await db.Families
             .Include(x => x.Members)
-            .SingleOrDefaultAsync(x => x.Name == normalizedFamilyName, cancellationToken);
+            .OrderBy(x => x.Id)
+            .FirstOrDefaultAsync(x => x.Name == normalizedFamilyName, cancellationToken);
         if (family is null)
         {
             return null;

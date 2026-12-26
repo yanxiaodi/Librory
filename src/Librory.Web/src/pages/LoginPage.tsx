@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { BookOpen, Landmark } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -21,6 +21,10 @@ const providers = [
 
 export default function LoginPage() {
   const { t } = useLanguage()
+  const [searchParams] = useSearchParams()
+  const errorCode = searchParams.get('error')
+  const errors = t.login.errors
+  const errorMessage = errorCode ? errors[Object.hasOwn(errors, errorCode) ? (errorCode as keyof typeof errors) : 'sign_in_failed'] : null
 
   return (
     <main className="min-h-screen bg-[var(--page-bg)] px-5 py-6 text-[var(--text-primary)]">
@@ -40,6 +44,7 @@ export default function LoginPage() {
           </CardHeader>
 
           <CardContent className="grid gap-3">
+            {errorMessage ? <p role="alert" className="text-sm leading-6 text-[var(--status-alert)]">{errorMessage}</p> : null}
             {providers.map((provider) => {
               const { label, icon: Icon, href } = provider
 

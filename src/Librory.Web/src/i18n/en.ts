@@ -82,6 +82,13 @@ export const en = {
       'Use Google or Microsoft to enter your family space. If you have not created one yet, the app will treat you as a family of one.',
     terms: 'By continuing, you agree to use Librory as a private app for your own books or family library.',
     back: 'Back to landing',
+    // Keys match the error codes that the API adds to the login address.
+    errors: {
+      email_in_use:
+        'You already have a Librory account with this email. Sign in the way you did before, then add this sign-in method in Settings.',
+      no_active_family: 'Your account has no active family. Ask your family admin to reactivate you.',
+      sign_in_failed: 'Sign-in did not work. Please try again.',
+    },
   },
   invitation: {
     title: 'Family invitation',
@@ -159,6 +166,21 @@ export const en = {
     defaultStyle: 'Default',
     themes: themeNames,
     signOut: 'Sign out',
+  },
+  signInMethods: {
+    title: 'Sign-in methods',
+    description: 'Use any of these to reach the same account.',
+    added: 'Added',
+    notAdded: 'Not added',
+    add: (provider: string) => `Add ${provider}`,
+    linked: 'Sign-in method added.',
+    // Except for load_failed, keys match the outcomes that the API adds to the settings address.
+    errors: {
+      load_failed: 'Unable to load your sign-in methods.',
+      in_use: 'That sign-in already belongs to another Librory account.',
+      account_changed: 'You switched accounts before finishing, so nothing was added. Please start again.',
+      failed: 'The sign-in method could not be added. Please try again.',
+    },
   },
   family: {
     title: 'Family',

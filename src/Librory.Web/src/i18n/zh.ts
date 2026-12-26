@@ -61,6 +61,11 @@ export const zh: Messages = {
     description: '使用 Google 或 Microsoft 账号进入你的家庭空间。如果还没有家庭，系统会先为你创建一个只有你自己的家庭。',
     terms: '继续即表示你同意将 Librory 作为私人应用，用于管理自己或家庭的藏书。',
     back: '返回首页',
+    errors: {
+      email_in_use: '这个邮箱已经有 Librory 账号了。请用之前的方式登录，再到“设置”里添加这种登录方式。',
+      no_active_family: '你的账号目前没有可用的家庭，请让家庭管理员恢复你的成员身份。',
+      sign_in_failed: '登录没有成功，请重试。',
+    },
   },
   invitation: {
     title: '家庭邀请',
@@ -143,6 +148,20 @@ export const zh: Messages = {
       'botanical-press': '植物标本',
     },
     signOut: '退出登录',
+  },
+  signInMethods: {
+    title: '登录方式',
+    description: '用下面任何一种方式都能登录同一个账号。',
+    added: '已添加',
+    notAdded: '未添加',
+    add: provider => `添加 ${provider}`,
+    linked: '登录方式已添加。',
+    errors: {
+      load_failed: '无法加载你的登录方式。',
+      in_use: '这个登录方式已经属于另一个 Librory 账号。',
+      account_changed: '你在完成之前切换了账号，所以没有添加。请重新开始。',
+      failed: '无法添加这种登录方式，请重试。',
+    },
   },
   family: {
     title: '家庭',

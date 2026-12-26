@@ -54,7 +54,7 @@ public sealed class UserAccount
         }
     }
 
-    private static string? NormalizeEmail(string? email)
+    public static string? NormalizeEmail(string? email)
     {
         return string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
     }

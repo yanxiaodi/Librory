@@ -23,5 +23,16 @@ describe('LoginPage', () => {
       '/auth/microsoft/start',
     )
     expect(screen.queryByRole('link', { name: /continue with email/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('explains that the email already has an account', () => {
+    render(
+      <MemoryRouter initialEntries={['/login?error=email_in_use']}>
+        <LoginPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/already have a librory account/i)
   })
 })
