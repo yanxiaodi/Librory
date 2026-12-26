@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { PageFrame } from '@/components/shell/PageFrame'
 import { useAuthSession, useAuthSessionActions } from '@/auth/AuthSessionContext'
 import { ThemeSelect } from '@/components/theme/ThemeSelect'
+import { SignInMethodsSection } from '@/components/family/SignInMethodsSection'
 import { FamilySection } from '@/components/family/FamilySection'
 import { MembersSection } from '@/components/family/MembersSection'
 import { InvitationsSection } from '@/components/family/InvitationsSection'
@@ -48,6 +49,7 @@ export default function SettingsPage() {
             <InvitationsSection isAdmin={isAdmin} />
           </>
         ) : null}
+        {session.status === 'authenticated' ? <SignInMethodsSection /> : null}
         <Button
           type="button"
           variant="outline"

@@ -47,6 +47,7 @@ Behavior:
 - Creates or resolves the linked member.
 - Bootstraps the first singleton family and member on first login.
 - Issues the app cookie and redirects to `/app/home`.
+- Redirects to `/login?error=<code>` when sign-in is rejected; see [Sign-in errors](#sign-in-errors).
 
 ### `GET /auth/microsoft/start`
 
@@ -67,6 +68,33 @@ Behavior:
 - Creates or resolves the linked member.
 - Bootstraps the first singleton family and member on first login.
 - Issues the app cookie and redirects to `/app/home`.
+- Redirects to `/login?error=<code>` when sign-in is rejected; see [Sign-in errors](#sign-in-errors).
+
+### Sign-in errors
+
+| `error` | Meaning |
+| --- | --- |
+| `email_in_use` | Another account already uses this email. Accounts are not merged by email; the person signs in the original way and links the new provider |
+| `no_active_family` | The account has no active family membership |
+| `sign_in_failed` | Anything else; the API logs the exception |
+
+### `GET /auth/google/link` and `GET /auth/microsoft/link`
+
+Adds a provider as another way to sign in to the current account. Both, and their `/link/callback` endpoints, return
+`401 Unauthorized` without a signed-in account.
+
+After the provider round trip, the API redirects to `/app/settings?signInMethod=<outcome>`:
+
+- `linked`: the provider now signs in to this account.
+- `in_use`: the provider identity already belongs to another account. Nothing changes.
+- `account_changed`: the signed-in account, provider, or purpose does not match the flow that was started. Nothing
+  changes and the external cookie is cleared.
+- `failed`: anything else; the API logs the exception.
+
+### `GET /api/account/sign-in-methods`
+
+Lists the providers linked to the current account, as an array of `{ "provider": 0, "email": "alice@example.com" }`.
+`provider` is `0` for Google and `1` for Microsoft. Development identities have no account and get an empty array.
 
 ### `POST /auth/logout`
 

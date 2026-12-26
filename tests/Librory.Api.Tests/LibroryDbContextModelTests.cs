@@ -28,10 +28,10 @@ public sealed class LibroryDbContextModelTests
     }
 
     [Fact]
-    public void Model_enforces_family_and_member_uniqueness()
+    public void Model_enforces_member_names_per_family_but_not_family_names()
     {
         var options = new DbContextOptionsBuilder<LibroryDbContext>()
-            .UseInMemoryDatabase(nameof(Model_enforces_family_and_member_uniqueness))
+            .UseInMemoryDatabase(nameof(Model_enforces_member_names_per_family_but_not_family_names))
             .Options;
 
         using var db = new LibroryDbContext(options);
@@ -42,7 +42,7 @@ public sealed class LibroryDbContextModelTests
         Assert.NotNull(familyType);
         Assert.NotNull(memberType);
 
-        Assert.Contains(familyType!.GetIndexes(), index =>
+        Assert.DoesNotContain(familyType!.GetIndexes(), index =>
             index.IsUnique && index.Properties.Select(property => property.Name).SequenceEqual(["Name"]));
 
         Assert.Contains(memberType!.GetIndexes(), index =>
