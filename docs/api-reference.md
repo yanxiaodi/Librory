@@ -10,7 +10,8 @@ For front-end integration planning, see the [Frontend Integration Guide](./front
 - Development: login, logout, and bootstrap
 - Family: current family summary, family switching, members, and invitations
 - Books: book work create and read
-- Books: manual intake create and read
+- Books: manual intake create, family library list and search, and book details
+- Family: home screen numbers
 - Recommendations: current member and per-member profile read and update
 - Wishlist: paged list, create, and fetch
 - Recognition: async book recognition job create and fetch
@@ -167,6 +168,15 @@ Returns:
 - `401 Unauthorized` when no valid family context is present.
 - `404 Not Found` when the cookie points at a family that no longer exists.
 
+### `GET /api/family/current/summary`
+
+Returns the numbers for the home screen.
+
+Returns:
+
+- `200 OK` with `bookCount` and `recentScanCount`. The scan number counts sessions that have not expired.
+- `401 Unauthorized` when the caller is not signed in.
+
 ### `GET /api/families`
 
 Lists the families in which the signed-in account has an active membership.
@@ -311,9 +321,29 @@ Returns:
 - `401 Unauthorized` when the caller is not signed in.
 - `404 Not Found` when the referenced edition does not exist.
 
+### `GET /api/family/current/book-copies`
+
+Returns a paged list of the current family's book copies.
+
+Query parameters:
+
+- `search` is optional, at most 200 characters, and matches part of the title, author, ISBN, store, or shelf location
+- `memberId` is optional and keeps only copies owned by that member
+- `sort` is `recent` (default), `title`, or `author`
+- `page` defaults to `1` and must stay between `1` and `1000000`
+- `pageSize` defaults to `20` and must stay between `1` and `100`
+
+Returns:
+
+- `200 OK` with `items`, `page`, `pageSize`, and `totalCount`.
+- `400 Bad Request` when a query parameter is invalid.
+- `401 Unauthorized` when the caller is not signed in.
+- `404 Not Found` when `memberId` is not a member of the current family.
+
 ### `GET /api/family/current/book-copies/{bookCopyId}`
 
-Returns a single book copy for the current family.
+Returns a single book copy for the current family, with its title, author, summary, cover, edition, and the names of its
+owner and purchaser.
 
 Returns:
 

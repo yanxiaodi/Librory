@@ -128,6 +128,7 @@ app.MapFamilyEndpoints();
 app.MapBookWorkEndpoints();
 app.MapBookEditionEndpoints();
 app.MapBookCopyEndpoints();
+app.MapLibrarySummaryEndpoints();
 app.MapBookMetadataEndpoints();
 app.MapBookRecognitionJobEndpoints();
 app.MapRecommendationProfileEndpoints();

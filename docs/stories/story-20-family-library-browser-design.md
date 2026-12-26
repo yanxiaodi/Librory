@@ -39,8 +39,8 @@ Filter, sort, and page in the database so the list stays fast as the library gro
 ### Cover images
 
 `BookEdition` gains an optional `CoverImageUrl`. Metadata import fills it from the provider thumbnail when the address
-is a valid `http` or `https` URL, and stores Google Books addresses as `https` so browsers do not block them. Importing an ISBN that already
-exists fills a missing cover but never replaces a saved one.
+is a valid `http` or `https` URL, and stores Google Books addresses as `https` so browsers do not block them. Reusing an
+existing edition leaves its cover unchanged, because editions can be shared between families.
 
 Books saved before this story have no cover. The web app shows a placeholder for them.
 
@@ -53,7 +53,7 @@ Books saved before this story have no cover. The web app shows a placeholder for
 | `search` | none | Case-insensitive partial match, at most 200 characters |
 | `memberId` | none | Only copies owned by this member, including deactivated members |
 | `sort` | `recent` | `recent`, `title`, or `author` |
-| `page` | `1` | Starts at 1 |
+| `page` | `1` | 1 to 1,000,000 |
 | `pageSize` | `20` | 1 to 100 |
 
 Returns `items`, `page`, `pageSize`, and `totalCount`. Invalid values return a validation problem. A `memberId` outside
@@ -89,7 +89,7 @@ Add coverage for:
 - member filter, sorting, paging, and validation
 - detail fields and `404` for another family's copy
 - summary counts, excluding expired scans
-- cover saved on import and purchase, unsafe addresses ignored, and existing covers kept
+- cover saved on import and purchase, unsafe addresses ignored, and shared editions left unchanged
 - web list, search, filters, load more, detail, empty, and error states
 
 ## Dependencies

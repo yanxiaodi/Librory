@@ -4,10 +4,13 @@ public sealed class BookEdition
 {
     public Guid Id { get; private set; }
     public Guid BookWorkId { get; private set; }
+    public const int MaxCoverImageUrlLength = 2000;
+
     public string? Isbn { get; set; }
     public string? Format { get; set; }
     public LocalizedText? Subtitle { get; set; }
     public int? PublicationYear { get; set; }
+    public string? CoverImageUrl { get; private set; }
     public bool IsProvisional { get; set; }
     public MetadataProvenance? SubtitleProvenance { get; set; }
     public MetadataProvenance? PublicationYearProvenance { get; set; }
@@ -58,6 +61,31 @@ public sealed class BookEdition
         BookWorkId = work.Id;
         BookWork = work;
         work.RegisterEdition(this);
+    }
+
+    /// <summary>
+    /// Saves the cover address, or clears it when the value is not an absolute http or https URL.
+    /// </summary>
+    public void SetCoverImageUrl(string? url)
+    {
+        CoverImageUrl = NormalizeCoverImageUrl(url);
+    }
+
+    private static string? NormalizeCoverImageUrl(string? url)
+    {
+        if (!Uri.TryCreate(Normalize(url), UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return null;
+        }
+
+        // Google Books returns http thumbnail links, which browsers block on an https page.
+        if (uri.Scheme == Uri.UriSchemeHttp && uri.IsDefaultPort && uri.Host == "books.google.com")
+        {
+            uri = new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
+        }
+
+        return uri.AbsoluteUri.Length <= MaxCoverImageUrlLength ? uri.AbsoluteUri : null;
     }
 
     private static string? Normalize(string? value)
