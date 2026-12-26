@@ -3,15 +3,27 @@ import { BookOpen, ScanSearch } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useAuthSession } from '@/auth/AuthSessionContext'
+import { getLibrarySummary, type LibrarySummary } from '@/lib/libraryApi'
 import { getLatestScanSession, type ScanSessionResponse } from '@/lib/scansApi'
 
 export function HomePage() {
   const { family } = useAuthSession()
   const familySize = family?.memberCount ?? 1
   const [latestScanSession, setLatestScanSession] = React.useState<ScanSessionResponse | null>(null)
+  const [summary, setSummary] = React.useState<LibrarySummary | null>(null)
 
   React.useEffect(() => {
     let cancelled = false
+
+    void getLibrarySummary()
+      .then(result => {
+        if (!cancelled) {
+          setSummary(result)
+        }
+      })
+      .catch(() => {
+        // The numbers show a dash when they cannot be loaded.
+      })
 
     void getLatestScanSession()
       .then(session => {
@@ -49,7 +61,7 @@ export function HomePage() {
       {/* Quick stats */}
       <div className="flex border-t border-b border-[var(--border-subtle)] py-5">
         <div className="flex-1 px-3 text-center">
-          <p className="font-[family-name:var(--font-display)] text-[1.7rem] font-normal italic leading-none text-[var(--text-primary)]">0</p>
+          <p className="font-[family-name:var(--font-display)] text-[1.7rem] font-normal italic leading-none text-[var(--text-primary)]">{summary?.bookCount ?? '–'}</p>
           <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">Books</p>
         </div>
         <div className="w-px self-stretch bg-[var(--border-subtle)]" />
@@ -59,8 +71,8 @@ export function HomePage() {
         </div>
         <div className="w-px self-stretch bg-[var(--border-subtle)]" />
         <div className="flex-1 px-3 text-center">
-          <p className="font-[family-name:var(--font-display)] text-[1.7rem] font-normal italic leading-none text-[var(--text-primary)]">0</p>
-          <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">Scans</p>
+          <p className="font-[family-name:var(--font-display)] text-[1.7rem] font-normal italic leading-none text-[var(--text-primary)]">{summary?.recentScanCount ?? '–'}</p>
+          <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">Active scans</p>
         </div>
       </div>
 

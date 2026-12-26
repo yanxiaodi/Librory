@@ -22,4 +22,37 @@ public static class BookCopyResponseFactory
             copy.IntakeNotes,
             copy.PurchasedByMemberId);
     }
+
+    public static BookCopyDetailResponse CreateDetail(BookCopy copy)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+
+        var edition = copy.BookEdition;
+        var work = edition.BookWork;
+
+        return new BookCopyDetailResponse(
+            copy.Id,
+            copy.FamilyId,
+            copy.MemberId,
+            copy.BookEditionId,
+            copy.DuplicateStatus,
+            copy.Condition,
+            copy.PurchaseStore,
+            copy.PurchasePrice,
+            copy.ShelfLocation,
+            copy.PurchasedAt,
+            copy.IntakeNotes,
+            copy.PurchasedByMemberId,
+            copy.Member.DisplayName,
+            copy.PurchasedByMember?.DisplayName,
+            work.CanonicalTitle,
+            edition.Subtitle?.English,
+            work.CanonicalAuthor,
+            work.Summary?.English,
+            edition.CoverImageUrl,
+            edition.Isbn,
+            edition.Format,
+            edition.PublicationYear,
+            edition.IsProvisional);
+    }
 }
