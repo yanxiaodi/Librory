@@ -13,7 +13,7 @@ describe('RecommendationProfileSection', () => {
       const url = String(input)
       if (url === '/api/family/current/members') {
         return new Response(JSON.stringify([
-          { memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true },
+          { memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true },
         ]), { status: 200 })
       }
       if (url === '/api/family/current/members/member-1/recommendation-profile') {
@@ -29,7 +29,7 @@ describe('RecommendationProfileSection', () => {
           excludedStyles: [],
           preferredBookLanguages: [0],
           preferenceNotes: 'Enjoys imaginative stories.',
-          profileVisibility: 'Family',
+          profileVisibility: 0,
           useInFamilyRecommendations: true,
         }), { status: 200 })
       }
@@ -50,7 +50,7 @@ describe('RecommendationProfileSection', () => {
   it('rejects invalid reading ages instead of silently clearing them', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input) === '/api/family/current/members') {
-        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
+        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
       }
       if (init?.method === 'PUT') return new Response(JSON.stringify({ memberId: 'member-1' }), { status: 200 })
       return new Response(null, { status: 404 })
@@ -81,10 +81,10 @@ describe('RecommendationProfileSection', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url === '/api/family/current/members') {
-        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
+        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
       }
       if (init?.method === 'PUT') {
-        return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Enjoys stories.', profileVisibility: 'Family', useInFamilyRecommendations: true }), { status: 200 })
+        return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Enjoys stories.', profileVisibility: 0, useInFamilyRecommendations: true }), { status: 200 })
       }
       return new Response(null, { status: 404 })
     })
@@ -108,11 +108,11 @@ describe('RecommendationProfileSection', () => {
       const url = String(input)
       if (url === '/api/family/current/members') {
         return new Response(JSON.stringify([
-          { memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true },
-          { memberId: 'member-2', displayName: 'Mia', role: 'Member', preferredLanguage: 1, isActive: true, hasAccount: false },
+          { memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true },
+          { memberId: 'member-2', displayName: 'Mia', role: 0, preferredLanguage: 1, isActive: true, hasAccount: false },
         ]), { status: 200 })
       }
-      return new Response(JSON.stringify({ memberId: url.includes('member-2') ? 'member-2' : 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 'Family', useInFamilyRecommendations: true }), { status: 200 })
+      return new Response(JSON.stringify({ memberId: url.includes('member-2') ? 'member-2' : 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 0, useInFamilyRecommendations: true }), { status: 200 })
     })
     vi.stubGlobal('fetch', fetchMock)
 
@@ -129,14 +129,14 @@ describe('RecommendationProfileSection', () => {
       const url = String(input)
       if (url === '/api/family/current/members') {
         return new Response(JSON.stringify([
-          { memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true },
-          { memberId: 'member-2', displayName: 'Mia', role: 'Member', preferredLanguage: 1, isActive: true, hasAccount: false },
+          { memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true },
+          { memberId: 'member-2', displayName: 'Mia', role: 0, preferredLanguage: 1, isActive: true, hasAccount: false },
         ]), { status: 200 })
       }
       if (init?.method === 'PUT') {
-        return new Response(JSON.stringify({ memberId: 'member-2', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 'Family', useInFamilyRecommendations: true }), { status: 200 })
+        return new Response(JSON.stringify({ memberId: 'member-2', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 0, useInFamilyRecommendations: true }), { status: 200 })
       }
-      return new Response(JSON.stringify({ memberId: 'member-2', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 'Family', useInFamilyRecommendations: true }), { status: 200 })
+      return new Response(JSON.stringify({ memberId: 'member-2', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 0, useInFamilyRecommendations: true }), { status: 200 })
     })
     vi.stubGlobal('fetch', fetchMock)
 
@@ -158,12 +158,12 @@ describe('RecommendationProfileSection', () => {
       const url = String(input)
       if (url === '/api/family/current/members') {
         return new Response(JSON.stringify([
-          { memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true },
-          { memberId: 'member-2', displayName: 'Mia', role: 'Member', preferredLanguage: 1, isActive: true, hasAccount: false },
+          { memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true },
+          { memberId: 'member-2', displayName: 'Mia', role: 0, preferredLanguage: 1, isActive: true, hasAccount: false },
         ]), { status: 200 })
       }
       if (url.includes('member-2')) return secondProfile
-      return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Alice private note', profileVisibility: 'Private', useInFamilyRecommendations: true }), { status: 200 })
+      return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Alice private note', profileVisibility: 1, useInFamilyRecommendations: true }), { status: 200 })
     })
     vi.stubGlobal('fetch', fetchMock)
 
@@ -173,7 +173,7 @@ describe('RecommendationProfileSection', () => {
     await user.selectOptions(screen.getByLabelText(/^member$/i), 'member-2')
     expect(screen.queryByDisplayValue('Alice private note')).not.toBeInTheDocument()
 
-    resolveSecondProfile(new Response(JSON.stringify({ memberId: 'member-2', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Mia note', profileVisibility: 'Family', useInFamilyRecommendations: true }), { status: 200 }))
+    resolveSecondProfile(new Response(JSON.stringify({ memberId: 'member-2', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Mia note', profileVisibility: 0, useInFamilyRecommendations: true }), { status: 200 }))
     await screen.findByText('Mia')
     expect(screen.queryByDisplayValue('Mia note')).not.toBeInTheDocument()
   })
@@ -187,9 +187,9 @@ describe('RecommendationProfileSection', () => {
       if (url === '/api/family/current/members') {
         listCallCount += 1
         if (listCallCount > 1) return refreshMembers
-        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
+        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
       }
-      return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Old family note', profileVisibility: 'Family', useInFamilyRecommendations: true }), { status: 200 })
+      return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: 'Old family note', profileVisibility: 0, useInFamilyRecommendations: true }), { status: 200 })
     })
     vi.stubGlobal('fetch', fetchMock)
 
@@ -209,12 +209,12 @@ describe('RecommendationProfileSection', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input) === '/api/family/current/members') {
         return new Response(JSON.stringify([
-          { memberId: 'member-1', displayName: 'Alice', role: 'Member', preferredLanguage: 0, isActive: true, hasAccount: true },
-          { memberId: 'member-2', displayName: 'Mia', role: 'Member', preferredLanguage: 1, isActive: true, hasAccount: false },
+          { memberId: 'member-1', displayName: 'Alice', role: 0, preferredLanguage: 0, isActive: true, hasAccount: true },
+          { memberId: 'member-2', displayName: 'Mia', role: 0, preferredLanguage: 1, isActive: true, hasAccount: false },
         ]), { status: 200 })
       }
       if (String(input).includes('member-1')) {
-        return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 'Family', useInFamilyRecommendations: true }), { status: 200 })
+        return new Response(JSON.stringify({ memberId: 'member-1', minimumAge: null, maximumAge: null, favoriteAuthors: [], excludedAuthors: [], favoriteGenres: [], excludedGenres: [], favoriteStyles: [], excludedStyles: [], preferredBookLanguages: [], preferenceNotes: null, profileVisibility: 0, useInFamilyRecommendations: true }), { status: 200 })
       }
       return new Response(null, { status: 403 })
     })
@@ -232,7 +232,7 @@ describe('RecommendationProfileSection', () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input) === '/api/family/current/members') {
-        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
+        return new Response(JSON.stringify([{ memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true }]), { status: 200 })
       }
       if (init?.method === 'PUT') return new Response(JSON.stringify({ title: 'Save failed' }), { status: 500 })
       return new Response(null, { status: 404 })

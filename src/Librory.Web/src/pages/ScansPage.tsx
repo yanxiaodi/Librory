@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { BookRecognitionResults } from '@/components/scans/BookRecognitionResults'
 import { ShelfCameraCapture } from '@/components/scans/ShelfCameraCapture'
 import { useAuthSession } from '@/auth/AuthSessionContext'
+import { MemberRole } from '@/lib/apiEnums'
 import { listMembers, type FamilyMember } from '@/lib/familyApi'
 import {
   createBookRecognitionJob,
@@ -280,7 +281,7 @@ export function ScansPage() {
   const scanGenerationRef = React.useRef(0)
 
   const currentMemberId = family?.memberId
-  const isAdmin = user?.role?.toLowerCase() === 'admin'
+  const isAdmin = user?.role === MemberRole.Admin
 
   React.useEffect(() => {
     void listMembers()

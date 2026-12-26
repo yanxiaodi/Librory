@@ -15,5 +15,7 @@ node_modules/
 dist/
 build/
 coverage/
+test-results/
+playwright-report/
 .vite/
 scan-uploads/

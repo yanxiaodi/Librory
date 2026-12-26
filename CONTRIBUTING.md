@@ -45,6 +45,10 @@ npm run build
 
 `npm run build` also type-checks. `npm test` starts Vitest in watch mode.
 
+`npm run test:e2e` opens the signed-in pages in Chromium against the real API, which catches mismatches that mocked
+responses hide. It starts the API and the web app itself. Install the browser once with `npx playwright install chromium`,
+and point `LIBRORY_DATABASE_URL` at an empty PostgreSQL database.
+
 ## Where code goes
 
 Dependencies point inward: `Api` → `Infrastructure` → `Application` → `Domain`.

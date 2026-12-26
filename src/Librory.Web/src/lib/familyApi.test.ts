@@ -17,7 +17,7 @@ afterEach(() => {
 describe('familyApi', () => {
   it('lists families with the authenticated session cookie', async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify([{ familyId: 'family-1', familyName: 'The Yans', memberId: 'member-1', memberDisplayName: 'Alice', role: 'Admin', isActive: true }]), {
+      new Response(JSON.stringify([{ familyId: 'family-1', familyName: 'The Yans', memberId: 'member-1', memberDisplayName: 'Alice', role: 1, isActive: true }]), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -25,14 +25,14 @@ describe('familyApi', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(listFamilies()).resolves.toEqual([
-      { familyId: 'family-1', familyName: 'The Yans', memberId: 'member-1', memberDisplayName: 'Alice', role: 'Admin', isActive: true },
+      { familyId: 'family-1', familyName: 'The Yans', memberId: 'member-1', memberDisplayName: 'Alice', role: 1, isActive: true },
     ])
     expect(fetchMock).toHaveBeenCalledWith('/api/families', { credentials: 'include' })
   })
 
   it('creates an invitation with a JSON body and credentials', async () => {
     const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ invitationId: 'invite-1', email: 'bob@example.com', status: 'Pending', invitationUrl: '/family-invitations/token' }), {
+      new Response(JSON.stringify({ invitationId: 'invite-1', email: 'bob@example.com', status: 0, invitationUrl: '/family-invitations/token' }), {
         status: 201,
         headers: { 'Content-Type': 'application/json' },
       }),
