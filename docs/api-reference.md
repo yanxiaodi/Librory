@@ -165,7 +165,10 @@ Returns:
 
 - `200 OK` with the family summary when authenticated.
 - `401 Unauthorized` when no valid family context is present.
-- `404 Not Found` when the cookie points at a family that no longer exists.
+
+Every request checks the membership in the database. A member who was deactivated, or whose family no longer exists, gets
+`401 Unauthorized` from every protected endpoint. Role and language changes apply to the next request, without a new
+sign-in.
 
 ### `GET /api/families`
 
@@ -231,6 +234,9 @@ Member shape:
   "canUseForFamilyRecommendations": false
 }
 ```
+
+A family must keep at least one active admin. Demoting or deactivating the last one returns `409 Conflict` and changes
+nothing.
 
 Only `GET /members` fills in the three recommendation fields. The other endpoints return their default values. Unknown
 members return `404 Not Found`.
@@ -461,7 +467,7 @@ Creates a temporary scan session for the current family.
 
 Behavior:
 
-- Requires a shelf photo path.
+- Requires `recognitionJobId`, the ID of a recognition job created by the current family. The server takes the shelf photo path from that job; clients cannot supply a path.
 - Accepts optional recognized candidates.
 - Accepts an optional `targetMemberId`; when omitted, the current family member is selected.
 - Candidate entries may include nullable `detectedLanguage` using the enum mapping `0 = English`, `1 = Chinese`.
@@ -477,7 +483,7 @@ Returns:
 - Profile notes and other private profile fields are never returned by scan endpoints.
 - `400 Bad Request` when required fields are missing, invalid, or the target member is not eligible.
 - `401 Unauthorized` when the caller is not signed in.
-- `404 Not Found` when the current family no longer exists.
+- `404 Not Found` when the recognition job does not exist or belongs to another family.
 
 ### `POST /api/family/current/scan-sessions/uploads`
 

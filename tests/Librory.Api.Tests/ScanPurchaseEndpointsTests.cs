@@ -98,7 +98,7 @@ public sealed class ScanPurchaseEndpointsTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates:
                 [
                     new CreateScanCandidateRequest(
@@ -383,7 +383,7 @@ public sealed class ScanPurchaseEndpointsTests
         var response = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates:
                 [
                     new CreateScanCandidateRequest(
@@ -421,7 +421,7 @@ public sealed class ScanPurchaseEndpointsTests
         var response = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates:
                 [
                     new CreateScanCandidateRequest(
@@ -1251,7 +1251,7 @@ public sealed class ScanPurchaseEndpointsTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates:
                 [
                     new CreateScanCandidateRequest(
@@ -1298,7 +1298,7 @@ public sealed class ScanPurchaseEndpointsTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates:
                 [
                     new CreateScanCandidateRequest(
@@ -1357,7 +1357,7 @@ public sealed class ScanPurchaseEndpointsTests
         var secondCreate = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates:
                 [
                     new CreateScanCandidateRequest(
@@ -1445,7 +1445,7 @@ public sealed class ScanPurchaseEndpointsTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates: [new CreateScanCandidateRequest("Dune", "High", RecognitionRank: 7)]));
         var session = await createResponse.Content.ReadFromJsonAsync<ScanSessionResponse>();
         Assert.NotNull(session);
@@ -1477,7 +1477,7 @@ public sealed class ScanPurchaseEndpointsTests
         var createResponse = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates:
                 [
                     new CreateScanCandidateRequest("Dune", "High"),
@@ -1585,7 +1585,7 @@ public sealed class ScanPurchaseEndpointsTests
         var response = await client.PostAsJsonAsync(
             "/api/family/current/scan-sessions",
             new CreateScanSessionRequest(
-                "shelf.jpg",
+                await client.UploadRecognitionPhotoAsync(),
                 Candidates: [new CreateScanCandidateRequest(title, "High")]));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<ScanSessionResponse>())!;
@@ -1837,7 +1837,8 @@ public sealed class ScanPurchaseEndpointsTests
 
         private void ThrowIfArmed(DbCommand command)
         {
-            if (Interlocked.Exchange(ref _armed, 0) == 1)
+            if (command.CommandText.Contains("scan_candidates", StringComparison.OrdinalIgnoreCase)
+                && Interlocked.Exchange(ref _armed, 0) == 1)
             {
                 InjectedFailures++;
                 throw new PostgresException(

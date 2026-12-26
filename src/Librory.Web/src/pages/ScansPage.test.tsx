@@ -177,7 +177,7 @@ describe('ScansPage', () => {
     expect(screen.getByText(/profile: used/i)).toBeVisible()
     expect(screen.getByText(/language context: english/i)).toBeVisible()
     expect(sessionPayload).toMatchObject({
-      shelfPhotoPath: '/tmp/Librory/scan-uploads/shelf.jpg',
+      recognitionJobId: 'job-2',
     })
     expect(sessionPayload).toMatchObject({
       targetMemberId: 'member-2',

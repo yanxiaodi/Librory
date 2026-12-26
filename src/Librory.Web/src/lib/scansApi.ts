@@ -120,7 +120,7 @@ export class ScanPurchaseError extends Error {
 }
 
 export interface CreateScanSessionRequest {
-  shelfPhotoPath: string
+  recognitionJobId: string
   retentionWindowDays?: number
   candidates?: CreateScanCandidateRequest[]
   targetMemberId?: string

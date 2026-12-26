@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { createMember, listMembers, setMemberActive, type FamilyMember } from '@/lib/familyApi'
+import { createMember, FamilyApiError, listMembers, setMemberActive, type FamilyMember } from '@/lib/familyApi'
 
 type MembersSectionProps = { isAdmin: boolean; refreshKey?: number }
 
@@ -46,8 +46,10 @@ export function MembersSection({ isAdmin, refreshKey = 0 }: MembersSectionProps)
     try {
       await setMemberActive(member.memberId, !member.isActive)
       await refresh()
-    } catch {
-      setError('Unable to update this member.')
+    } catch (caught) {
+      setError(caught instanceof FamilyApiError && caught.status === 409
+        ? 'A family needs at least one active admin.'
+        : 'Unable to update this member.')
     } finally {
       setSaving(false)
     }
