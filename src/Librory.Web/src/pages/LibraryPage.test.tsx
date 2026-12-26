@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { vi } from 'vitest'
 import App from '@/App'
 import { AuthSessionProvider } from '@/auth/AuthSessionContext'
@@ -15,7 +15,12 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
 
-function setup(path: string, books: (parameters: URLSearchParams, pathname: string) => Response) {
+function BackButton() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate(-1)}>Test back</button>
+}
+
+function setup(path: string | string[], books: (parameters: URLSearchParams, pathname: string) => Response) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost')
     if (url.pathname === '/api/family/current/members') {
@@ -25,7 +30,7 @@ function setup(path: string, books: (parameters: URLSearchParams, pathname: stri
   })
   vi.stubGlobal('fetch', fetchMock)
   render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={[path].flat()}>
       <AuthSessionProvider
         initialSession={{
           status: 'authenticated',
@@ -34,6 +39,7 @@ function setup(path: string, books: (parameters: URLSearchParams, pathname: stri
         }}
       >
         <App />
+        <BackButton />
       </AuthSessionProvider>
     </MemoryRouter>,
   )
@@ -81,6 +87,31 @@ describe('LibraryPage', () => {
     expect(screen.queryByText('Dune')).toBeNull()
     expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/sort=title&page=1/), expect.anything())
     expect(fetch).not.toHaveBeenCalledWith(expect.stringMatching(/sort=title&page=2/), expect.anything())
+  })
+
+  it('follows navigation that clears the search instead of restoring it', async () => {
+    setup('/app/library?search=Matilda', () => json({ items: [matilda], page: 1, pageSize: 20, totalCount: 1 }))
+    expect(await screen.findByLabelText('Search books')).toHaveValue('Matilda')
+    await screen.findByText('1 book')
+    vi.mocked(fetch).mockClear()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Library' }))
+    await waitFor(() => expect(screen.getByLabelText('Search books')).toHaveValue(''))
+    // Wait longer than the typing delay to prove the old search is not written back.
+    await new Promise(resolve => setTimeout(resolve, 400))
+
+    expect(screen.getByLabelText('Search books')).toHaveValue('')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('search='), expect.anything())
+  })
+
+  it('follows browser history between searches', async () => {
+    setup(['/app/library?search=Matilda', '/app/library?search=Dune'], () => json({ items: [], page: 1, pageSize: 20, totalCount: 0 }))
+    expect(await screen.findByLabelText('Search books')).toHaveValue('Dune')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Test back' }))
+    await waitFor(() => expect(screen.getByLabelText('Search books')).toHaveValue('Matilda'))
+    await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('search=Matilda'), expect.anything()))
   })
 
   it('points an empty library to scanning', async () => {

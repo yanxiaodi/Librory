@@ -22,6 +22,7 @@ export function LibraryPage() {
   const hasFilters = search !== '' || memberId !== ''
 
   const [searchText, setSearchText] = React.useState(search)
+  const typedSearch = React.useRef(search)
   const [members, setMembers] = React.useState<FamilyMember[]>([])
   const [books, setBooks] = React.useState<BookCopySummary[]>([])
   const [totalCount, setTotalCount] = React.useState(0)
@@ -38,10 +39,21 @@ export function LibraryPage() {
     }, { replace: true })
   }, [setParameters])
 
+  // Links and browser history can change the search too. Copy those changes into the input, but not the ones
+  // that came from typing, so newer text is never overwritten.
+  React.useEffect(() => {
+    if (search === typedSearch.current) return
+    typedSearch.current = search
+    setSearchText(search)
+  }, [search])
+
   React.useEffect(() => {
     const value = searchText.trim()
     if (value === search) return
-    const timer = window.setTimeout(() => setFilter('search', value), SEARCH_DELAY_MS)
+    const timer = window.setTimeout(() => {
+      typedSearch.current = value
+      setFilter('search', value)
+    }, SEARCH_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [search, searchText, setFilter])
 
