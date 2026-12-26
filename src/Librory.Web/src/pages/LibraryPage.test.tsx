@@ -19,7 +19,7 @@ function setup(path: string, books: (parameters: URLSearchParams, pathname: stri
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost')
     if (url.pathname === '/api/family/current/members') {
-      return json([{ memberId: 'member-1', displayName: 'Alice', role: 'Admin', preferredLanguage: 0, isActive: true, hasAccount: true }])
+      return json([{ memberId: 'member-1', displayName: 'Alice', role: 1, preferredLanguage: 0, isActive: true, hasAccount: true }])
     }
     return books(url.searchParams, url.pathname)
   })

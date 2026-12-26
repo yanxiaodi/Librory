@@ -37,6 +37,9 @@ Deliver in two slices:
 Scan results appear first. Recommendations arrive later and are merged by candidate id, using the same job and polling
 pattern as book recognition. A failed recommendation never blocks reviewing or buying.
 
+Unlike recognition jobs, a recommendation job must recover when the API restarts while it is running. Give a running job
+a lease that expires, so another attempt can pick it up, and mark it failed after a few attempts.
+
 ### Rules
 
 - An excluded author, genre, or style caps the result at "weak".
@@ -92,6 +95,7 @@ Add coverage for:
 - profile access and private-note consent
 - stale results after a correction, purchase, or profile change
 - AI failure, invalid AI output, and missing AI settings falling back to rules
+- a job interrupted by a restart being retried, then marked failed
 - family isolation and expired sessions
 - web polling, merging by candidate id, and stable order
 

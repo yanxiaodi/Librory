@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RecommendationProfileSection } from './RecommendationProfileSection'
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
+
+// The fields appear before the profile request finishes, and its result replaces the form.
+async function waitForProfile(fetchMock: ReturnType<typeof vi.fn>) {
+  await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/recommendation-profile'))).toBe(true))
+  await waitFor(() => expect(screen.queryByText(/loading preferences/i)).toBeNull())
+}
 
 describe('RecommendationProfileSection', () => {
   it('loads a selected member profile into the form', async () => {
@@ -59,7 +65,8 @@ describe('RecommendationProfileSection', () => {
 
     render(<RecommendationProfileSection isAdmin currentMemberId="member-1" />)
 
-    const minimumAge = await screen.findByLabelText(/minimum reading age/i)
+    await waitForProfile(fetchMock)
+    const minimumAge = screen.getByLabelText(/minimum reading age/i)
     fireEvent.change(minimumAge, { target: { value: '1.5' } })
     fireEvent.submit(screen.getByRole('button', { name: /save preferences/i }).closest('form')!)
 
@@ -92,7 +99,8 @@ describe('RecommendationProfileSection', () => {
 
     render(<RecommendationProfileSection isAdmin currentMemberId="member-1" />)
 
-    const notes = await screen.findByLabelText(/preference notes/i)
+    await waitForProfile(fetchMock)
+    const notes = screen.getByLabelText(/preference notes/i)
     await user.type(notes, 'Enjoys stories.')
     await user.click(screen.getByRole('button', { name: /save preferences/i }))
 
@@ -241,7 +249,8 @@ describe('RecommendationProfileSection', () => {
 
     render(<RecommendationProfileSection isAdmin currentMemberId="member-1" />)
 
-    const notes = await screen.findByLabelText(/preference notes/i)
+    await waitForProfile(fetchMock)
+    const notes = screen.getByLabelText(/preference notes/i)
     await user.type(notes, 'Keep this value.')
     await user.click(screen.getByLabelText(/use private notes in family recommendations/i))
     await user.click(screen.getByRole('button', { name: /save preferences/i }))
