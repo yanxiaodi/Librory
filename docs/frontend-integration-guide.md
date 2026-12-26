@@ -33,7 +33,7 @@ None.
 - All family-scoped endpoints require the current family context to be present.
 - `401 Unauthorized` means there is no usable auth context.
 - `404 Not Found` on family-scoped resources usually means the item does not belong to the current family.
-- Recommendation profile updates preserve existing values when request fields are omitted or set to `null`.
+- Recommendation profile updates preserve omitted fields. An explicit `null` clears ages, lists, and notes.
 - Wishlist list endpoints are paged and newest-first.
 
 ## Recommended Frontend Sequence
@@ -135,7 +135,7 @@ Endpoints:
 Notes:
 
 - Partial updates preserve existing values.
-- Empty fields are not treated as explicit clears in this API slice.
+- Send `null` to clear an age, a list, or the preference notes.
 - Invalid age ranges are rejected by the domain.
 
 ## Scan Session Flow

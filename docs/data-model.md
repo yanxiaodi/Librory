@@ -4,6 +4,13 @@
 
 Use a `Work -> Edition -> Copy` model.
 
+## Implementation Status
+
+This document describes the target model. These entities are not implemented yet: `PlatformAdmin`, `Author`, `Store`,
+`ShelfLocation`, `PurchaseRecord`, and `Review`. Authors, stores, shelf locations, and purchase details are plain fields
+on works and copies for now. The code also has entities for sign-in, invitations, and recognition
+jobs that are not described here. See `src/Librory.Domain/Models` for the current model.
+
 ## Entities
 
 ### Family

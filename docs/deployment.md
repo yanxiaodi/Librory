@@ -11,6 +11,22 @@ Provide one of these before startup:
 - `ConnectionStrings:LibroryDb`
 - `LIBRORY_DATABASE_URL`
 
+The API applies migrations on startup only in Development. Everywhere else, apply them before you start a new version:
+
+```bash
+dotnet ef database update --project src/Librory.Infrastructure --startup-project src/Librory.Api --connection "<connection string>"
+```
+
+The command also needs `LIBRORY_DATABASE_URL` or `ConnectionStrings__LibroryDb` to be set in order to start.
+
+### Web App
+
+`npm run build` in `src/Librory.Web` writes the static site to `src/Librory.Web/build`. The API does not serve these
+files, so host them separately, on the same public origin as the API:
+
+- Forward `/api`, `/auth`, `/signin-google`, and `/signin-microsoft` to the API.
+- Serve `index.html` for every other path that is not a file, because routing happens in the browser.
+
 ### Scan Storage
 
 Provide a writable, persistent directory for temporary shelf photos:
