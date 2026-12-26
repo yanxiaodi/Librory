@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createMember, listMembers, setMemberActive, type FamilyMember } from '@/lib/familyApi'
+import { memberRoleLabels } from '@/lib/apiEnums'
 
 type MembersSectionProps = { isAdmin: boolean; refreshKey?: number }
 
@@ -66,7 +67,7 @@ export function MembersSection({ isAdmin, refreshKey = 0 }: MembersSectionProps)
             <div key={member.memberId} className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{member.displayName}</p>
-                <p className="text-xs text-[var(--text-secondary)]">{member.role} · {member.hasAccount ? 'Account linked' : 'Placeholder'} · {member.isActive ? 'Active' : 'Deactivated'}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{memberRoleLabels[member.role]} · {member.hasAccount ? 'Account linked' : 'Placeholder'} · {member.isActive ? 'Active' : 'Deactivated'}</p>
               </div>
               {isAdmin ? <Button type="button" variant="outline" disabled={saving} onClick={() => void handleActive(member)}>{member.isActive ? 'Deactivate' : 'Reactivate'}</Button> : null}
             </div>

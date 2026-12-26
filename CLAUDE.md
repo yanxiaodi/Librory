@@ -17,6 +17,7 @@ npm run lint
 npm run test:run
 npm run test:run -- src/pages/ScansPage.test.tsx
 npm run build                                  # includes type checking
+npm run test:e2e                               # real API and browser; needs LIBRORY_DATABASE_URL
 ```
 
 ## Rules
@@ -36,6 +37,7 @@ npm run build                                  # includes type checking
 ## Gotchas
 
 - Enums are serialized as numbers: `PreferredLanguage` is `0` English, `1` Chinese; `MemberRole` is `0` Member, `1` Admin.
+  The web app mirrors them in `src/Librory.Web/src/lib/apiEnums.ts`. Use numbers in test mocks too.
 - Migrations run on startup only in Development.
 - `/dev/*` endpoints exist only in Development and are not proxied by Vite. Call them on port 5178.
 - Without Azure OpenAI settings, recognition jobs succeed with zero candidates and log a warning.

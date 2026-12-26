@@ -37,9 +37,9 @@ describe('InvitationPage', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url === '/api/family-invitations/token-1') return new Response(JSON.stringify(preview), { status: 200 })
-      if (url === '/api/family-invitations/token-1/accept') return new Response(JSON.stringify({ familyId: 'family-2', familyName: 'The Yans', memberId: 'member-2', memberDisplayName: 'Bob', role: 'Member', isActive: true }), { status: 200 })
-      if (url === '/api/families/family-2/select') return new Response(JSON.stringify({ familyId: 'family-2', familyName: 'The Yans', memberId: 'member-2', memberDisplayName: 'Bob', role: 'Member', isActive: true }), { status: 200 })
-      if (url === '/api/family/current' && init?.credentials === 'include') return new Response(JSON.stringify({ familyId: 'family-2', familyName: 'The Yans', memberId: 'member-2', memberDisplayName: 'Bob', memberRole: 'Member', memberCount: 2 }), { status: 200 })
+      if (url === '/api/family-invitations/token-1/accept') return new Response(JSON.stringify({ familyId: 'family-2', familyName: 'The Yans', memberId: 'member-2', memberDisplayName: 'Bob', role: 0, isActive: true }), { status: 200 })
+      if (url === '/api/families/family-2/select') return new Response(JSON.stringify({ familyId: 'family-2', familyName: 'The Yans', memberId: 'member-2', memberDisplayName: 'Bob', role: 0, isActive: true }), { status: 200 })
+      if (url === '/api/family/current' && init?.credentials === 'include') return new Response(JSON.stringify({ familyId: 'family-2', familyName: 'The Yans', memberId: 'member-2', memberDisplayName: 'Bob', memberRole: 0, memberCount: 2 }), { status: 200 })
       throw new Error(`Unexpected fetch request: ${url}`)
     })
     vi.stubGlobal('fetch', fetchMock)

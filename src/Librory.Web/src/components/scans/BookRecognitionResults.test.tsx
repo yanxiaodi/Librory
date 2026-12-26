@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BookRecognitionResults, shouldApplyMetadataSearchState } from './BookRecognitionResults'
 import type { BookRecognitionJobResponse } from '@/lib/bookRecognitionApi'
 import type { ScanCandidateResponse } from '@/lib/scansApi'
+import type { FamilyMember } from '@/lib/familyApi'
 
 const job: BookRecognitionJobResponse = {
   jobId: 'job-1',
@@ -104,7 +105,7 @@ const pendingCandidate: ScanCandidateResponse = {
   purchase: null,
 }
 
-const members = [{ memberId: 'member-1', displayName: 'Alice', role: 'Member', preferredLanguage: 0, isActive: true, hasAccount: true, hasRecommendationProfile: true, recommendationProfileVisibility: 0, canUseForFamilyRecommendations: true }]
+const members: FamilyMember[] = [{ memberId: 'member-1', displayName: 'Alice', role: 0, preferredLanguage: 0, isActive: true, hasAccount: true, hasRecommendationProfile: true, recommendationProfileVisibility: 0, canUseForFamilyRecommendations: true }]
 
 afterEach(() => {
   vi.useRealTimers()

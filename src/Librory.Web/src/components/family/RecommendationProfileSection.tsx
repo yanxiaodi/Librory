@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PreferredLanguage, ProfileVisibility } from '@/lib/apiEnums'
 import {
   FamilyApiError,
   getMemberRecommendationProfile,
@@ -62,8 +63,8 @@ function joinList(value: string[]): string {
   return value.join(', ')
 }
 
-function isChineseLanguage(value: number | string): boolean {
-  return value === 1 || value === 'Chinese'
+function isChineseLanguage(value: PreferredLanguage): boolean {
+  return value === PreferredLanguage.Chinese
 }
 
 function toForm(profile: RecommendationProfile | null): ProfileFormState {
@@ -82,7 +83,7 @@ function toForm(profile: RecommendationProfile | null): ProfileFormState {
       ? ['Chinese', ...(profile.preferredBookLanguages.some(value => !isChineseLanguage(value)) ? ['English' as const] : [])]
       : profile.preferredBookLanguages.length > 0 ? ['English'] : [],
     preferenceNotes: profile.preferenceNotes ?? '',
-    profileVisibility: profile.profileVisibility === 1 || profile.profileVisibility === 'Private' ? 'Private' : 'Family',
+    profileVisibility: profile.profileVisibility === ProfileVisibility.Private ? 'Private' : 'Family',
     useInFamilyRecommendations: profile.useInFamilyRecommendations,
     usePrivateNotesInFamilyRecommendations: profile.usePrivateNotesInFamilyRecommendations ?? false,
   }
@@ -100,8 +101,8 @@ function toPayload(form: ProfileFormState, includePrivateFields: boolean): Recom
     excludedGenres: splitCommaList(form.excludedGenres),
     favoriteStyles: splitCommaList(form.favoriteStyles),
     excludedStyles: splitCommaList(form.excludedStyles),
-    preferredBookLanguages: form.preferredBookLanguages.map(language => language === 'Chinese' ? 1 : 0),
-    profileVisibility: form.profileVisibility === 'Private' ? 1 : 0,
+    preferredBookLanguages: form.preferredBookLanguages.map(language => language === 'Chinese' ? PreferredLanguage.Chinese : PreferredLanguage.English),
+    profileVisibility: form.profileVisibility === 'Private' ? ProfileVisibility.Private : ProfileVisibility.Family,
     useInFamilyRecommendations: form.useInFamilyRecommendations,
     ...(includePrivateFields ? {
       preferenceNotes: form.preferenceNotes.trim() || null,
