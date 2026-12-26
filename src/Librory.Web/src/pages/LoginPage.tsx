@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { BookOpen, Landmark } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
@@ -17,7 +17,18 @@ const providers = [
   },
 ] as const
 
+const signInErrors: Record<string, string> = {
+  email_in_use:
+    'You already have a Librory account with this email. Sign in the way you did before, then add this sign-in method in Settings.',
+  no_active_family: 'Your account has no active family. Ask your family admin to reactivate you.',
+  sign_in_failed: 'Sign-in did not work. Please try again.',
+}
+
 export default function LoginPage() {
+  const [searchParams] = useSearchParams()
+  const errorCode = searchParams.get('error')
+  const errorMessage = errorCode ? (signInErrors[errorCode] ?? signInErrors.sign_in_failed) : null
+
   return (
     <main className="min-h-screen bg-[var(--page-bg)] px-5 py-6 text-[var(--text-primary)]">
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-md items-center">
@@ -34,6 +45,7 @@ export default function LoginPage() {
           </CardHeader>
 
           <CardContent className="grid gap-3">
+            {errorMessage ? <p role="alert" className="text-sm leading-6 text-[var(--status-alert)]">{errorMessage}</p> : null}
             {providers.map((provider) => {
               const { label, icon: Icon, href } = provider
 

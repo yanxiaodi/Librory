@@ -38,7 +38,7 @@ public sealed class ExternalLoginService(LibroryDbContext db) : IExternalLoginSe
                 .OrderBy(x => x.FamilyId)
                 .ThenBy(x => x.Id)
                 .FirstOrDefault()
-                ?? throw new InvalidOperationException("External identity has no active family membership.");
+                ?? throw new ExternalLoginRejectedException(ExternalLoginRejection.NoActiveFamily);
 
             return new ExternalLoginResult(
                 account.Id,
@@ -49,6 +49,13 @@ public sealed class ExternalLoginService(LibroryDbContext db) : IExternalLoginSe
                 member.Role,
                 member.PreferredLanguage,
                 false);
+        }
+
+        // Accounts are never merged by email alone: the provider may not have verified that the person owns the address.
+        var email = UserAccount.NormalizeEmail(request.Email);
+        if (email is not null && await _db.UserAccounts.AnyAsync(x => x.Email == email, cancellationToken))
+        {
+            throw new ExternalLoginRejectedException(ExternalLoginRejection.EmailInUse);
         }
 
         var bootstrap = FirstLoginFamilyBootstrapper.Bootstrap(
@@ -76,5 +83,37 @@ public sealed class ExternalLoginService(LibroryDbContext db) : IExternalLoginSe
             bootstrap.InitialMember.Role,
             bootstrap.InitialMember.PreferredLanguage,
             true);
+    }
+
+    public async Task<ExternalIdentityLinkResult> LinkAsync(
+        Guid accountId,
+        ExternalLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var ownerId = await _db.UserAccounts
+            .Where(x => x.ExternalIdentities.Any(identity =>
+                identity.Provider == request.Provider &&
+                identity.ProviderSubject == request.ProviderSubject))
+            .Select(x => (Guid?)x.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (ownerId is not null)
+        {
+            return ownerId == accountId
+                ? ExternalIdentityLinkResult.AlreadyLinked
+                : ExternalIdentityLinkResult.UsedByAnotherAccount;
+        }
+
+        var account = await _db.UserAccounts.SingleAsync(x => x.Id == accountId, cancellationToken);
+        account.TryLinkExternalIdentity(new ExternalIdentity(
+            request.Provider,
+            request.ProviderSubject,
+            request.Email,
+            request.DisplayName,
+            DateTimeOffset.UtcNow));
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return ExternalIdentityLinkResult.Linked;
     }
 }

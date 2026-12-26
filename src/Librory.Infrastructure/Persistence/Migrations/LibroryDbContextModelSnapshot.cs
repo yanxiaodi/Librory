@@ -183,9 +183,6 @@ namespace Librory.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
-
                     b.ToTable("families", "librory");
                 });
 
