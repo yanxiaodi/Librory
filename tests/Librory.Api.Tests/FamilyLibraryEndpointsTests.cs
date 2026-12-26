@@ -90,7 +90,7 @@ public sealed class FamilyLibraryEndpointsTests
         Assert.Equal("Roald Dahl", detail.Author);
         Assert.Equal("A clever girl.", detail.Summary);
         Assert.Equal("9780142410370", detail.Isbn);
-        Assert.Equal("https://example.com/cover.jpg", detail.CoverImageUrl);
+        Assert.Equal("https://books.google.com/cover.jpg", detail.CoverImageUrl);
         Assert.Equal("Hospice Shop", detail.PurchaseStore);
         Assert.Equal("Alice", detail.MemberDisplayName);
         Assert.Equal("Alice", detail.PurchasedByMemberDisplayName);
@@ -172,12 +172,12 @@ public sealed class FamilyLibraryEndpointsTests
             "/api/book-metadata/import",
             new BookMetadataImportRequest(new BookMetadataImportCandidateRequest(
                 "GoogleBooks", "volume-1", "Matilda", null, ["Roald Dahl"], null, "1988", "en", null, null,
-                "9780142410370", "https://example.com/other.jpg", null)));
+                "9780142410370", "https://books.google.com/other.jpg", null)));
         Assert.Equal(HttpStatusCode.OK, imported.StatusCode);
 
         await LoginAsync(client, "Shared Cover Family", "Alice");
         Assert.Equal(
-            "https://example.com/cover.jpg",
+            "https://books.google.com/cover.jpg",
             Assert.Single((await ListAsync(client, "")).Items).CoverImageUrl);
     }
 
@@ -213,7 +213,7 @@ public sealed class FamilyLibraryEndpointsTests
             var work = BookWork.Create(book.Title, book.Author);
             work.Summary = new LocalizedText("A clever girl.");
             var edition = work.AddEdition(book.Isbn, "Paperback", 1988);
-            edition.SetCoverImageUrl("https://example.com/cover.jpg");
+            edition.SetCoverImageUrl("https://books.google.com/cover.jpg");
             db.BookWorks.Add(work);
             db.BookCopies.Add(BookCopy.Create(
                 edition,

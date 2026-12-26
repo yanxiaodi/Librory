@@ -38,9 +38,11 @@ Filter, sort, and page in the database so the list stays fast as the library gro
 
 ### Cover images
 
-`BookEdition` gains an optional `CoverImageUrl`. Metadata import fills it from the provider thumbnail when the address
-is a valid `http` or `https` URL, and stores Google Books addresses as `https` so browsers do not block them. Reusing an
-existing edition leaves its cover unchanged, because editions can be shared between families.
+`BookEdition` gains an optional `CoverImageUrl`. Metadata import fills it from the provider thumbnail and stores it as
+`https` so browsers do not block it.
+
+Editions are shared between families and the address comes from the client, so two rules protect other families: only
+Google Books image hosts are accepted, and reusing an existing edition leaves its cover unchanged.
 
 Books saved before this story have no cover. The web app shows a placeholder for them.
 
@@ -89,7 +91,7 @@ Add coverage for:
 - member filter, sorting, paging, and validation
 - detail fields and `404` for another family's copy
 - summary counts, excluding expired scans
-- cover saved on import and purchase, unsafe addresses ignored, and shared editions left unchanged
+- cover saved on import and purchase, addresses on other hosts ignored, and shared editions left unchanged
 - web list, search, filters, load more, detail, empty, and error states
 
 ## Dependencies

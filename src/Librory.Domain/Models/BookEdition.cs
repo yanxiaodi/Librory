@@ -64,7 +64,8 @@ public sealed class BookEdition
     }
 
     /// <summary>
-    /// Saves the cover address, or clears it when the value is not an absolute http or https URL.
+    /// Saves the cover address, or clears it when it is not a Google Books image. Editions are shared between
+    /// families and the address comes from the client, so other hosts are not accepted.
     /// </summary>
     public void SetCoverImageUrl(string? url)
     {
@@ -74,13 +75,16 @@ public sealed class BookEdition
     private static string? NormalizeCoverImageUrl(string? url)
     {
         if (!Uri.TryCreate(Normalize(url), UriKind.Absolute, out var uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || !uri.IsDefaultPort
+            || uri.UserInfo.Length > 0
+            || uri.Host is not ("books.google.com" or "books.googleusercontent.com"))
         {
             return null;
         }
 
         // Google Books returns http thumbnail links, which browsers block on an https page.
-        if (uri.Scheme == Uri.UriSchemeHttp && uri.IsDefaultPort && uri.Host == "books.google.com")
+        if (uri.Scheme == Uri.UriSchemeHttp)
         {
             uri = new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri;
         }
