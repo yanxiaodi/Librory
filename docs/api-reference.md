@@ -1,17 +1,17 @@
 # Librory API Reference
 
-This page documents the current developer-facing API slice that is available in `story-10` and the login/auth slice added for `story-01`.
+This page documents the HTTP API. In Development, the same endpoints can be browsed and called in Scalar at `/scalar`.
 
-For front-end integration planning, see `[docs/frontend-integration-guide.md](/D:/dev/Librory/docs/frontend-integration-guide.md)`.
+For front-end integration planning, see the [Frontend Integration Guide](./frontend-integration-guide.md).
 
 ## Quick Map
 
 - Authentication: Google and Microsoft login plus logout
 - Development: login, logout, and bootstrap
-- Family: current family summary
+- Family: current family summary, family switching, members, and invitations
 - Books: book work create and read
 - Books: manual intake create and read
-- Recommendations: current member profile read and update
+- Recommendations: current member and per-member profile read and update
 - Wishlist: paged list, create, and fetch
 - Recognition: async book recognition job create and fetch
 - Scan purchase: candidate metadata review, duplicate confirmation, and family-library copy creation
@@ -166,6 +166,108 @@ Returns:
 - `200 OK` with the family summary when authenticated.
 - `401 Unauthorized` when no valid family context is present.
 - `404 Not Found` when the cookie points at a family that no longer exists.
+
+### `GET /api/families`
+
+Lists the families in which the signed-in account has an active membership.
+
+Returns `200 OK` with an array of family summaries:
+
+```json
+[
+  {
+    "familyId": "guid",
+    "familyName": "Demo Family",
+    "memberId": "guid",
+    "memberDisplayName": "Test Admin",
+    "role": 1,
+    "isActive": true
+  }
+]
+```
+
+This endpoint, the two below, and invitation acceptance need a linked user account. They return `401 Unauthorized` for
+identities created by `/dev/auth/login` or `/dev/bootstrap`, which have none.
+
+### `POST /api/families`
+
+Creates a family with the signed-in account as its admin. It does not switch the current family.
+
+- Request fields: `familyName`, `memberDisplayName`, and optional `preferredLanguage` (default `0`).
+- Returns `201 Created` with the family summary.
+
+### `POST /api/families/{familyId}/select`
+
+Makes a family current by reissuing the auth cookie.
+
+- Returns `200 OK` with the family summary.
+- Returns `404 Not Found` when the account has no active membership in that family.
+
+### Members
+
+All paths are under `/api/family/current`. Every endpoint except the list requires an active admin and otherwise returns
+`403 Forbidden`.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /members` | Lists all members, including deactivated ones |
+| `POST /members` | Creates a member from `displayName` and optional `preferredLanguage`; returns `201 Created` |
+| `PATCH /members/{memberId}` | Updates any of `displayName`, `preferredLanguage`, and `role`; omitted or `null` fields are kept |
+| `POST /members/{memberId}/deactivate` | Deactivates the member |
+| `POST /members/{memberId}/reactivate` | Reactivates the member |
+
+Member shape:
+
+```json
+{
+  "memberId": "guid",
+  "displayName": "Test Admin",
+  "role": 1,
+  "preferredLanguage": 0,
+  "isActive": true,
+  "hasAccount": true,
+  "hasRecommendationProfile": false,
+  "recommendationProfileVisibility": null,
+  "canUseForFamilyRecommendations": false
+}
+```
+
+Only `GET /members` fills in the three recommendation fields. The other endpoints return their default values. Unknown
+members return `404 Not Found`.
+
+### Family invitations
+
+All paths are under `/api/family/current` and require an active admin.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `GET /invitations` | Lists invitations, newest first |
+| `POST /invitations` | Invites `email`, optionally linked to an existing account-less member through `targetMemberId` |
+| `POST /members/{memberId}/invitation` | Same as above, with the target member taken from the path |
+| `POST /invitations/{invitationId}/resend` | Replaces a pending invitation with a new link |
+| `POST /invitations/{invitationId}/revoke` | Revokes a pending invitation |
+
+- Invitations expire after 7 days. A new invitation supersedes pending ones for the same email in the same family.
+- Librory does not send email. Create and resend return a relative `invitationUrl`, which the admin shares. It is `null`
+  in every other response because only a hash of the token is stored.
+- `status` is `0` Pending, `1` Accepted, `2` Expired, `3` Revoked, `4` Superseded.
+- Resending or revoking an invitation that is no longer pending returns `409 Conflict`.
+
+### `GET /api/family-invitations/{token}`
+
+Previews an invitation. This endpoint is anonymous.
+
+- Returns `200 OK` with `id`, `familyName`, `email`, `targetMemberId`, and `expiresAt`.
+- Returns `404 Not Found` for an unknown token and `409 Conflict` when the invitation is no longer pending.
+
+### `POST /api/family-invitations/{token}/accept`
+
+Joins the family with the signed-in account. It does not switch the current family.
+
+- Returns `200 OK` with the family summary.
+- Returns `403 Forbidden` when the account email differs from the invited email.
+- Returns `404 Not Found` for an unknown token.
+- Returns `409 Conflict` when the invitation is no longer pending or the target member already has another account.
 
 ## Books
 
@@ -327,7 +429,7 @@ Behavior:
 
 - Creates the profile when it does not already exist.
 - Preserves existing values when fields are omitted.
-- `null` request fields preserve existing values; there is no explicit clear operation in this slice.
+- An explicit `null` clears ages, lists, and `preferenceNotes`. For `profileVisibility`, `useInFamilyRecommendations`, and `usePrivateNotesInFamilyRecommendations`, `null` preserves the existing value.
 - Lets the domain continue enforcing age-range validation and preference normalization.
 
 Returns:
@@ -335,6 +437,21 @@ Returns:
 - `200 OK` with the saved profile payload.
 - `400 Bad Request` when the profile data is invalid.
 - `401 Unauthorized` when the caller is not signed in.
+
+### `GET /api/family/current/members/{memberId}/recommendation-profile`
+
+Returns the profile of an active family member.
+
+- Private profiles are visible only to their owner and to active admins; other callers get `403 Forbidden`.
+- `preferenceNotes` and `usePrivateNotesInFamilyRecommendations` are `null` unless the caller owns the profile.
+- Returns `404 Not Found` when the member is inactive or unknown, or has no profile.
+
+### `PUT /api/family/current/members/{memberId}/recommendation-profile`
+
+Creates or updates a member's profile, with the same body and update rules as the current-member endpoint.
+
+- Requires the profile owner or an active admin; other callers get `403 Forbidden`.
+- An admin who sends `preferenceNotes` or `usePrivateNotesInFamilyRecommendations` for someone else gets `403 Forbidden`.
 
 ## Scan Sessions
 
@@ -361,6 +478,25 @@ Returns:
 - `400 Bad Request` when required fields are missing, invalid, or the target member is not eligible.
 - `401 Unauthorized` when the caller is not signed in.
 - `404 Not Found` when the current family no longer exists.
+
+### `POST /api/family/current/scan-sessions/uploads`
+
+Uploads a shelf photo and creates a scan session for it.
+
+- Send `multipart/form-data` with the image in the `photo` field.
+- Accepts JPEG, PNG, WebP, HEIC, and HEIF, up to 10 MB.
+- Does not start recognition. To recognize books, send the photo to `POST /api/book-recognition-jobs` instead.
+
+Returns:
+
+- `201 Created` with the scan session payload.
+- `400 Bad Request` when the photo is missing, too large, or not a supported type.
+- `401 Unauthorized` when the caller is not signed in.
+- `404 Not Found` when the current family no longer exists.
+
+### `GET /api/family/current/scan-sessions/latest`
+
+Returns the family's most recent unexpired scan session, or `404 Not Found` when there is none.
 
 ### `GET /api/family/current/scan-sessions/{scanSessionId}`
 

@@ -253,9 +253,13 @@ Recommended baseline:
 
 ## 9. Open Decisions
 
-The following should be finalized before implementation starts:
+Decided:
+
+- Book metadata comes from Google Books.
+- Users sign in with Google or Microsoft, and the API issues its own cookie.
+- Temporary scan photos are stored on local disk under `ScanStorage:TemporaryRoot`.
+
+Still open:
 
 - Exact Azure hosting combination
-- Book metadata providers
-- Authentication provider
-- Whether scan storage uses Blob Storage or database rows for temporary artifacts
+- Whether production scan photos move to Blob Storage
