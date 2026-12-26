@@ -17,7 +17,7 @@ The project is in active development and has no release yet.
 | Scan-to-purchase flow with duplicate warnings | Working in API and web |
 | Recommendation profiles per family member | Working in API and web |
 | Wishlist, manual book intake | API only, no web screens yet |
-| Family library browser | Placeholder page |
+| Family library list, search and book details | Working in API and web |
 | Personalized recommendation scoring | Not implemented |
 | English and Chinese UI | Not implemented; the UI is English only |
 

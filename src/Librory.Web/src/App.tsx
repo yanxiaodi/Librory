@@ -5,6 +5,7 @@ import { LandingPage } from '@/pages/LandingPage'
 import LoginPage from '@/pages/LoginPage'
 import { ScansPage } from '@/pages/ScansPage'
 import { LibraryPage } from '@/pages/LibraryPage'
+import { BookDetailPage } from '@/pages/BookDetailPage'
 import SettingsPage from '@/pages/SettingsPage'
 import InvitationPage from '@/pages/InvitationPage'
 import { cn } from '@/lib/utils'
@@ -27,7 +28,7 @@ const pageTitles: Record<string, string> = {
 
 function AuthenticatedShell() {
   const location = useLocation()
-  const title = pageTitles[location.pathname] ?? 'Librory'
+  const title = pageTitles[location.pathname] ?? (location.pathname.startsWith('/app/library/') ? 'Book' : 'Librory')
 
   return (
     <div className="flex h-[100dvh] items-center justify-center overflow-hidden bg-[var(--page-bg)] md:px-4 md:py-4">
@@ -107,6 +108,7 @@ export default function App() {
         <Route path="home" element={<HomePage />} />
         <Route path="scans" element={<ScansPage />} />
         <Route path="library" element={<LibraryPage />} />
+        <Route path="library/:bookCopyId" element={<BookDetailPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
       <Route path="/family-invitations/:token" element={<InvitationPage />} />

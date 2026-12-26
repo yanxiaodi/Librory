@@ -89,6 +89,10 @@ namespace Librory.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BookWorkId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CoverImageUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<string>("Format")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

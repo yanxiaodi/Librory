@@ -27,6 +27,10 @@ describe('HomePage', () => {
         }), { status: 200 })
       }
 
+      if (String(input) === '/api/family/current/summary') {
+        return new Response(JSON.stringify({ bookCount: 42, recentScanCount: 3 }), { status: 200 })
+      }
+
       throw new Error(`Unexpected fetch request: ${String(input)}`)
     }))
 
@@ -45,6 +49,8 @@ describe('HomePage', () => {
     )
 
     expect(await screen.findByText(/scan prepared for alice/i)).toBeVisible()
+    expect(await screen.findByText('42')).toBeVisible()
+    expect(screen.getByText('3')).toBeVisible()
     expect(screen.getByText(/1 candidate saved/i)).toBeVisible()
     expect(screen.getByRole('link', { name: /scan a shelf/i })).toBeVisible()
     expect(screen.getByRole('link', { name: /browse library/i })).toBeVisible()

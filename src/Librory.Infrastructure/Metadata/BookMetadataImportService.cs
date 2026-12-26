@@ -101,6 +101,8 @@ public sealed class BookMetadataImportService : IBookMetadataImportService
         DateTimeOffset capturedAt,
         bool publicationYearWasManuallySpecified)
     {
+        edition.SetCoverImageUrl(candidate.ThumbnailUrl);
+
         if (!string.IsNullOrWhiteSpace(candidate.Subtitle))
         {
             edition.Subtitle = new LocalizedText(candidate.Subtitle.Trim());

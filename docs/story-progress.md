@@ -4,6 +4,7 @@
 
 | Story | Title | Status | Code evidence | What is still missing |
 | --- | --- | --- | --- | --- |
+| 21 | Personalized Scan Recommendations | Designed | Profiles, target member, and a nullable `RecommendationScore` are present | Nothing calculates a score or reasons |
 | 07 | Wishlist | API done | Wishlist domain, API, and tests are present | No wishlist screens in the web app |
 | 08 | Localization-Aware Shaping | Domain only | `LocalizedText` is used for work summaries and edition subtitles | No localized API output, and the web UI is English only |
 
@@ -23,12 +24,13 @@
 | 16 | Scan Recommendation Context / Web | Done | Scan target selection and recommendation context are present |
 | 17 | Document Intelligence OCR Migration | Superseded | OCR-based recognition was replaced by the MAF vision workflow in Story 18; OCR services and config were removed |
 | 18 | MAF-Driven Book Recognition Workflow | Done | Vision agent extracts structured candidates via Microsoft Agent Framework; Google Books enrichment and title/author re-ranking are wired and tested |
-| 09 | Frontend Shell and Theme Switching | Done | App shell, bottom navigation, four themes, and tests are present; the Library page is still a placeholder |
+| 09 | Frontend Shell and Theme Switching | Done | App shell, bottom navigation, four themes, and tests are present |
 | 10 | API and Persistence Foundation | Done | API, EF Core, migrations, and integration tests are present |
 | 11 | PostgreSQL Test Infrastructure | Done | PostgreSQL-backed test infrastructure is present |
 | 12 | External Metadata Providers and Canonical Import | Done | External metadata import flow and tests are present |
 | 14 | Family Membership and Invitations | Done | Family management, invitations, and acceptance are present |
 | 19 | Scan-to-Purchase Flow | Done | JSONB metadata snapshots, provisional editions, atomic/idempotent purchase API, duplicate resolution, owner/purchaser tracking, continuation UI, and PostgreSQL-backed integration tests are present |
+| 20 | Family Library Browser | Done | Library list, search, owner filter, sorting, detail page, saved covers, home numbers, and tests are present |
 
 ## How To Use
 
