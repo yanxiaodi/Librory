@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { FamilyApiError } from '@/lib/familyApi'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { createMember, FamilyApiError, listMembers, setMemberActive, type FamilyMember } from '@/lib/familyApi'
+import { createMember, listMembers, setMemberActive, type FamilyMember } from '@/lib/familyApi'
 
 type MembersSectionProps = { isAdmin: boolean; refreshKey?: number }
 
