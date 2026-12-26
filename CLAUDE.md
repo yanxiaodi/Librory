@@ -32,6 +32,8 @@ npm run test:e2e                               # real API and browser; needs LIB
 - The web app calls the API with relative URLs. A new top-level API path needs a proxy entry in
   `src/Librory.Web/vite.config.ts`.
 - Style web components with the theme CSS variables, such as `var(--text-primary)`, so all four themes keep working.
+- Put interface text in both `src/Librory.Web/src/i18n/en.ts` and `zh.ts`, and read it with `useLanguage()`. Keep error keys,
+  not error text, in component state.
 - The repository is public. Never commit secrets.
 
 ## Gotchas

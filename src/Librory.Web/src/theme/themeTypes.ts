@@ -26,7 +26,6 @@ export type ThemeTokens = {
 }
 
 export type ThemeDefinition = {
-  label: string
   tokens: ThemeTokens
 }
 

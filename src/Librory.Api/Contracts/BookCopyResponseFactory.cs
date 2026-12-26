@@ -23,7 +23,7 @@ public static class BookCopyResponseFactory
             copy.PurchasedByMemberId);
     }
 
-    public static BookCopyDetailResponse CreateDetail(BookCopy copy)
+    public static BookCopyDetailResponse CreateDetail(BookCopy copy, PreferredLanguage preferredLanguage)
     {
         ArgumentNullException.ThrowIfNull(copy);
 
@@ -46,9 +46,9 @@ public static class BookCopyResponseFactory
             copy.Member.DisplayName,
             copy.PurchasedByMember?.DisplayName,
             work.CanonicalTitle,
-            edition.Subtitle?.English,
+            edition.Subtitle?.GetValue(preferredLanguage),
             work.CanonicalAuthor,
-            work.Summary?.English,
+            work.Summary?.GetValue(preferredLanguage),
             edition.CoverImageUrl,
             edition.Isbn,
             edition.Format,

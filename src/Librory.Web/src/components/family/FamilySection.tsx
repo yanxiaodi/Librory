@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useLanguage } from '@/i18n/languageContext'
 import { listFamilies, selectFamily, type FamilySummary } from '@/lib/familyApi'
 
 type FamilySectionProps = {
@@ -8,11 +9,12 @@ type FamilySectionProps = {
 }
 
 export function FamilySection({ currentFamilyId, onFamilySelected }: FamilySectionProps) {
+  const { t } = useLanguage()
   const [families, setFamilies] = useState<FamilySummary[]>([])
   const [selectedId, setSelectedId] = useState(currentFamilyId ?? '')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<'loadFailed' | 'switchFailed' | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -24,7 +26,7 @@ export function FamilySection({ currentFamilyId, onFamilySelected }: FamilySecti
         }
       })
       .catch(() => {
-        if (!cancelled) setError('Unable to load your families.')
+        if (!cancelled) setError('loadFailed')
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -42,7 +44,7 @@ export function FamilySection({ currentFamilyId, onFamilySelected }: FamilySecti
       await selectFamily(familyId)
       await onFamilySelected()
     } catch {
-      setError('Unable to switch families.')
+      setError('switchFailed')
     } finally {
       setSaving(false)
     }
@@ -51,15 +53,15 @@ export function FamilySection({ currentFamilyId, onFamilySelected }: FamilySecti
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Family</CardTitle>
-        <p className="text-sm leading-6 text-[var(--text-secondary)]">Choose which family library is active.</p>
+        <CardTitle>{t.family.title}</CardTitle>
+        <p className="text-sm leading-6 text-[var(--text-secondary)]">{t.family.description}</p>
       </CardHeader>
       <CardContent className="pt-0">
-        {loading ? <p className="text-sm text-[var(--text-tertiary)]">Loading families…</p> : null}
-        {!loading && families.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">No active families found.</p> : null}
+        {loading ? <p className="text-sm text-[var(--text-tertiary)]">{t.family.loading}</p> : null}
+        {!loading && families.length === 0 ? <p className="text-sm text-[var(--text-secondary)]">{t.family.empty}</p> : null}
         {families.length > 0 ? (
           <label className="grid gap-2 text-sm font-semibold text-[var(--text-secondary)]" htmlFor="current-family">
-            Current family
+            {t.family.current}
             <select
               id="current-family"
               value={selectedId}
@@ -71,8 +73,8 @@ export function FamilySection({ currentFamilyId, onFamilySelected }: FamilySecti
             </select>
           </label>
         ) : null}
-        {saving ? <p className="mt-3 text-sm text-[var(--text-tertiary)]">Switching family…</p> : null}
-        {error ? <p role="alert" className="mt-3 text-sm text-[var(--status-alert)]">{error}</p> : null}
+        {saving ? <p className="mt-3 text-sm text-[var(--text-tertiary)]">{t.family.switching}</p> : null}
+        {error ? <p role="alert" className="mt-3 text-sm text-[var(--status-alert)]">{t.family.errors[error]}</p> : null}
       </CardContent>
     </Card>
   )

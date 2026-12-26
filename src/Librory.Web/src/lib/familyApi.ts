@@ -122,6 +122,9 @@ export const listFamilies = () => request<FamilySummary[]>('/api/families')
 export const selectFamily = (familyId: string) =>
   request<FamilySummary>(`/api/families/${familyId}/select`, { method: 'POST' })
 
+export const updateMyLanguage = (preferredLanguage: PreferredLanguage) =>
+  request<void>('/api/family/current/language', jsonRequest('PUT', { preferredLanguage }))
+
 export const listMembers = () => request<FamilyMember[]>('/api/family/current/members')
 
 export const createMember = (input: CreateMemberInput) =>

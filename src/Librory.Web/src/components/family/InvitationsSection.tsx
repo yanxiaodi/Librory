@@ -1,19 +1,22 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useLanguage } from '@/i18n/languageContext'
 import { createInvitation, listInvitations, resendInvitation, revokeInvitation, type FamilyInvitation } from '@/lib/familyApi'
-import { FamilyInvitationStatus, invitationStatusLabels } from '@/lib/apiEnums'
+import { FamilyInvitationStatus } from '@/lib/apiEnums'
 
 type InvitationsSectionProps = { isAdmin: boolean }
+type InvitationsError = 'loadFailed' | 'sendFailed' | 'resendFailed' | 'revokeFailed'
 
 export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
+  const { t, formatDate } = useLanguage()
   const [invitations, setInvitations] = useState<FamilyInvitation[]>([])
   const [email, setEmail] = useState('')
   const [oneTimeUrl, setOneTimeUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<InvitationsError | null>(null)
 
   const refresh = async (clearOneTimeUrl = true) => {
     setLoading(true)
@@ -25,7 +28,7 @@ export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
       }
       setError(null)
     } catch {
-      setError('Unable to load invitations.')
+      setError('loadFailed')
     } finally {
       setLoading(false)
     }
@@ -44,7 +47,7 @@ export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
       setCopied(false)
       await refresh(false)
     } catch {
-      setError('Unable to send this invitation.')
+      setError('sendFailed')
     } finally {
       setSaving(false)
     }
@@ -58,7 +61,7 @@ export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
       setCopied(false)
       await refresh(false)
     } catch {
-      setError('Unable to resend this invitation.')
+      setError('resendFailed')
     } finally {
       setSaving(false)
     }
@@ -70,7 +73,7 @@ export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
       await revokeInvitation(invitationId)
       await refresh()
     } catch {
-      setError('Unable to revoke this invitation.')
+      setError('revokeFailed')
     } finally {
       setSaving(false)
     }
@@ -85,22 +88,22 @@ export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Invitations</CardTitle>
-        <p className="text-sm leading-6 text-[var(--text-secondary)]">Invite someone to join this family library.</p>
+        <CardTitle>{t.invitations.title}</CardTitle>
+        <p className="text-sm leading-6 text-[var(--text-secondary)]">{t.invitations.description}</p>
       </CardHeader>
       <CardContent className="grid gap-4 pt-0">
-        {loading ? <p className="text-sm text-[var(--text-tertiary)]">Loading invitations…</p> : null}
+        {loading ? <p className="text-sm text-[var(--text-tertiary)]">{t.invitations.loading}</p> : null}
         <div className="grid gap-2">
           {invitations.map(invitation => (
             <div key={invitation.invitationId} className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{invitation.email}</p>
-                <p className="text-xs text-[var(--text-secondary)]">{invitationStatusLabels[invitation.status]} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{t.invitations.statuses[invitation.status]} · {t.invitations.expires(formatDate(invitation.expiresAt))}</p>
               </div>
               {isAdmin && invitation.status === FamilyInvitationStatus.Pending ? (
                 <div className="flex shrink-0 gap-2">
-                  <Button type="button" variant="outline" disabled={saving} onClick={() => void handleResend(invitation.invitationId)}>Resend</Button>
-                  <Button type="button" variant="outline" disabled={saving} onClick={() => void handleRevoke(invitation.invitationId)}>Revoke</Button>
+                  <Button type="button" variant="outline" disabled={saving} onClick={() => void handleResend(invitation.invitationId)}>{t.invitations.resend}</Button>
+                  <Button type="button" variant="outline" disabled={saving} onClick={() => void handleRevoke(invitation.invitationId)}>{t.invitations.revoke}</Button>
                 </div>
               ) : null}
             </div>
@@ -109,20 +112,20 @@ export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
         {isAdmin ? (
           <form className="grid gap-2 border-t border-[var(--border-subtle)] pt-4" onSubmit={event => void handleCreate(event)}>
             <label className="grid gap-2 text-sm font-semibold text-[var(--text-secondary)]" htmlFor="invitee-email">
-              Invitee email
+              {t.invitations.email}
               <input id="invitee-email" type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" className="h-12 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 font-normal text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--accent-subtle)]" />
             </label>
-            <Button type="submit" disabled={saving || !email.trim()}>Send invitation</Button>
+            <Button type="submit" disabled={saving || !email.trim()}>{t.invitations.send}</Button>
           </form>
         ) : null}
         {oneTimeUrl ? (
           <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--accent-muted)] p-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">One-time invitation link</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-tertiary)]">{t.invitations.linkTitle}</p>
             <p className="break-all text-sm text-[var(--text-secondary)]">{oneTimeUrl}</p>
-            <Button type="button" variant="outline" onClick={() => void copyUrl()}>{copied ? 'Copied' : 'Copy invitation link'}</Button>
+            <Button type="button" variant="outline" onClick={() => void copyUrl()}>{copied ? t.invitations.copied : t.invitations.copy}</Button>
           </div>
         ) : null}
-        {error ? <p role="alert" className="text-sm text-[var(--status-alert)]">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-[var(--status-alert)]">{t.invitations.errors[error]}</p> : null}
       </CardContent>
     </Card>
   )

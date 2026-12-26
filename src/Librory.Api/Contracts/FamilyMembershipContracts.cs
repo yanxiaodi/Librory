@@ -8,6 +8,8 @@ public sealed record CreateFamilyRequest(string FamilyName, string MemberDisplay
 
 public sealed record CreateMemberRequest(string DisplayName, PreferredLanguage PreferredLanguage = PreferredLanguage.English);
 
+public sealed record UpdateLanguageRequest(PreferredLanguage? PreferredLanguage);
+
 public sealed record UpdateMemberRequest(string? DisplayName, PreferredLanguage? PreferredLanguage, MemberRole? Role);
 
 public sealed record FamilyMemberResponse(

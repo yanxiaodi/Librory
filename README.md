@@ -19,7 +19,7 @@ The project is in active development and has no release yet.
 | Wishlist, manual book intake | API only, no web screens yet |
 | Family library list, search and book details | Working in API and web |
 | Personalized recommendation scoring | Not implemented |
-| English and Chinese UI | Not implemented; the UI is English only |
+| English and Chinese UI | Working in API and web |
 
 See [Story Progress](docs/story-progress.md) for the detailed breakdown.
 

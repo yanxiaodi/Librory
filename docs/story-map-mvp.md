@@ -281,7 +281,7 @@ Use these files as the canonical references for MVP implementation:
 - [Story 05: Duplicate Detection](stories/story-05-duplicate-detection-design.md)
 - [Story 06: Recommendation Profiles](stories/story-06-recommendation-profiles-design.md)
 - [Story 07: Wishlist](stories/story-07-wishlist-design.md)
-- [Story 08: Localization-Aware Shaping](stories/story-08-localization-aware-shaping-design.md)
+- [Story 08: Bilingual UI](stories/story-08-bilingual-ui-design.md)
 - [Story 09: Frontend Shell and Theme Switching](stories/story-09-frontend-shell-theme-switching-design.md)
 - [Story 10: API and Persistence Foundation](stories/story-10-api-persistence-foundation-design.md)
 - [Story 11: PostgreSQL Test Infrastructure](stories/story-11-postgresql-test-infrastructure-design.md)

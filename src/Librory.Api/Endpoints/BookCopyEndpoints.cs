@@ -275,7 +275,7 @@ internal static class BookCopyEndpoints
 
         return copy is null
             ? Results.NotFound()
-            : Results.Ok(BookCopyResponseFactory.CreateDetail(copy));
+            : Results.Ok(BookCopyResponseFactory.CreateDetail(copy, current.PreferredLanguage));
     }
 
     private static Task<Family?> LoadFamilyForDuplicateDetectionAsync(

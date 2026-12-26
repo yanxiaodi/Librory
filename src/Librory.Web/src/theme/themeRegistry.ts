@@ -7,7 +7,6 @@ export const themeOrder: ThemeName[] = ['botanical-press', 'classic-scholar', 'm
 
 export const themeRegistry: Record<ThemeName, ThemeDefinition> = {
   'classic-scholar': {
-    label: 'Classic Scholar',
     tokens: {
       pageBg: '#f8f4ee',
       surfaceElevated: '#fffdf9',
@@ -34,7 +33,6 @@ export const themeRegistry: Record<ThemeName, ThemeDefinition> = {
     },
   },
   'modern-scout': {
-    label: 'Modern Scout',
     tokens: {
       pageBg: '#f6f8fb',
       surfaceElevated: '#ffffff',
@@ -61,7 +59,6 @@ export const themeRegistry: Record<ThemeName, ThemeDefinition> = {
     },
   },
   'cozy-archive': {
-    label: 'Cozy Archive',
     tokens: {
       pageBg: '#f5efe6',
       surfaceElevated: '#fffaf3',
@@ -88,7 +85,6 @@ export const themeRegistry: Record<ThemeName, ThemeDefinition> = {
     },
   },
   'botanical-press': {
-    label: 'Botanical Press',
     tokens: {
       pageBg: '#ede5dc',
       surfaceElevated: '#f7f2ee',
