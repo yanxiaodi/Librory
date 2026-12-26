@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createInvitation, listInvitations, resendInvitation, revokeInvitation, type FamilyInvitation } from '@/lib/familyApi'
+import { FamilyInvitationStatus, invitationStatusLabels } from '@/lib/apiEnums'
 
 type InvitationsSectionProps = { isAdmin: boolean }
 
@@ -94,9 +95,9 @@ export function InvitationsSection({ isAdmin }: InvitationsSectionProps) {
             <div key={invitation.invitationId} className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] px-3 py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{invitation.email}</p>
-                <p className="text-xs text-[var(--text-secondary)]">{invitation.status} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{invitationStatusLabels[invitation.status]} · Expires {new Date(invitation.expiresAt).toLocaleDateString()}</p>
               </div>
-              {isAdmin && invitation.status === 'Pending' ? (
+              {isAdmin && invitation.status === FamilyInvitationStatus.Pending ? (
                 <div className="flex shrink-0 gap-2">
                   <Button type="button" variant="outline" disabled={saving} onClick={() => void handleResend(invitation.invitationId)}>Resend</Button>
                   <Button type="button" variant="outline" disabled={saving} onClick={() => void handleRevoke(invitation.invitationId)}>Revoke</Button>

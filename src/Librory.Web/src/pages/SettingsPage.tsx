@@ -9,11 +9,13 @@ import { FamilySection } from '@/components/family/FamilySection'
 import { MembersSection } from '@/components/family/MembersSection'
 import { InvitationsSection } from '@/components/family/InvitationsSection'
 import { RecommendationProfileSection } from '@/components/family/RecommendationProfileSection'
+import { MemberRole } from '@/lib/apiEnums'
 
 export default function SettingsPage() {
   const navigate = useNavigate()
   const session = useAuthSession()
   const { signOut, refreshSession } = useAuthSessionActions()
+  const isAdmin = session.user?.role === MemberRole.Admin
   const [familyRefreshKey, setFamilyRefreshKey] = useState(0)
 
   const handleSignOut = async () => {
@@ -39,12 +41,12 @@ export default function SettingsPage() {
               }}
             />
             <RecommendationProfileSection
-              isAdmin={session.user?.role === 'Admin'}
+              isAdmin={isAdmin}
               currentMemberId={session.family?.memberId}
               refreshKey={familyRefreshKey}
             />
-            <MembersSection isAdmin={session.user?.role === 'Admin'} refreshKey={familyRefreshKey} />
-            <InvitationsSection isAdmin={session.user?.role === 'Admin'} />
+            <MembersSection isAdmin={isAdmin} refreshKey={familyRefreshKey} />
+            <InvitationsSection isAdmin={isAdmin} />
           </>
         ) : null}
         {session.status === 'authenticated' ? <SignInMethodsSection /> : null}

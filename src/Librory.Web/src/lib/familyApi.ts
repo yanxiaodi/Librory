@@ -1,21 +1,23 @@
+import type { FamilyInvitationStatus, MemberRole, PreferredLanguage, ProfileVisibility } from './apiEnums'
+
 export type FamilySummary = {
   familyId: string
   familyName: string
   memberId: string
   memberDisplayName: string
-  role: string
+  role: MemberRole
   isActive: boolean
 }
 
 export type FamilyMember = {
   memberId: string
   displayName: string
-  role: string
-  preferredLanguage: number | string
+  role: MemberRole
+  preferredLanguage: PreferredLanguage
   isActive: boolean
   hasAccount: boolean
   hasRecommendationProfile?: boolean
-  recommendationProfileVisibility?: number | string | null
+  recommendationProfileVisibility?: ProfileVisibility | null
   canUseForFamilyRecommendations?: boolean
 }
 
@@ -29,9 +31,9 @@ export type RecommendationProfile = {
   excludedGenres: string[]
   favoriteStyles: string[]
   excludedStyles: string[]
-  preferredBookLanguages: Array<number | string>
+  preferredBookLanguages: PreferredLanguage[]
   preferenceNotes: string | null
-  profileVisibility: number | string
+  profileVisibility: ProfileVisibility
   useInFamilyRecommendations: boolean
   usePrivateNotesInFamilyRecommendations: boolean | null
 }
@@ -46,7 +48,7 @@ export type FamilyInvitation = {
   familyId: string
   targetMemberId: string | null
   email: string
-  status: string
+  status: FamilyInvitationStatus
   createdAt: string
   expiresAt: string
   invitationUrl?: string | null
@@ -62,13 +64,13 @@ export type InvitationPreview = {
 
 export type CreateMemberInput = {
   displayName: string
-  preferredLanguage?: number
+  preferredLanguage?: PreferredLanguage
 }
 
 export type UpdateMemberInput = {
   displayName?: string
-  preferredLanguage?: number
-  role?: string
+  preferredLanguage?: PreferredLanguage
+  role?: MemberRole
 }
 
 export type CreateInvitationInput = {

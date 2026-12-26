@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { authEndpoints } from './authEndpoints'
 import type { AuthSession } from './authSessionTypes'
+import type { MemberRole } from '@/lib/apiEnums'
 
 type DevLoginRequest = {
   familyName: string
@@ -14,7 +15,7 @@ type CurrentFamilyResponse = {
   memberId: string
   memberDisplayName: string
   memberCount: number
-  memberRole?: string
+  memberRole?: MemberRole
 }
 
 const anonymousSession: AuthSession = {
