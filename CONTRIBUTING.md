@@ -14,7 +14,8 @@ Commit messages follow `type: summary`, for example `fix: keep partial edition m
 
 ## Checks
 
-Run these before you open a pull request.
+Run these before you open a pull request. GitHub Actions runs the same backend and web checks on every pull request and on
+pushes to `main`; see `.github/workflows/ci.yml`.
 
 Backend, from the repository root:
 
