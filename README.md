@@ -18,7 +18,7 @@ The project is in active development and has no release yet.
 | Recommendation profiles per family member | Working in API and web |
 | Wishlist, manual book intake | API only, no web screens yet |
 | Family library list, search and book details | Working in API and web |
-| Personalized recommendation scoring | Not implemented |
+| Personalized recommendations | Scores and reasons from saved preferences work in API and web; AI is not implemented |
 | English and Chinese UI | Working in API and web |
 
 See [Story Progress](docs/story-progress.md) for the detailed breakdown.

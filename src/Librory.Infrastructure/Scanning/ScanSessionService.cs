@@ -96,7 +96,6 @@ public sealed class ScanSessionService : IScanSessionService
             request.DisplayTitle,
             request.ConfidenceLabel,
             request.Author,
-            request.RecommendationScore,
             request.IsAlreadyOwned,
             request.DuplicateMessage,
             recognitionRank: request.RecognitionRank);
@@ -232,16 +231,14 @@ public sealed class ScanSessionService : IScanSessionService
         var profileAvailable = profile is not null;
         var isCurrentMember = target.Id == current.MemberId;
         var isAdmin = current.MemberRole == MemberRole.Admin;
-        var canUseAlternateProfile = profile is not null
-            && profile.ProfileVisibility == ProfileVisibility.Family
-            && profile.UseInFamilyRecommendations;
+        var canUseAlternateProfile = profile?.IsSharedForRecommendations == true;
 
         if (!isCurrentMember && !isAdmin && !canUseAlternateProfile)
         {
             throw new ArgumentException("The target member is not available for family recommendations.", nameof(requestedTargetMemberId));
         }
 
-        var profileUsed = profile is not null && (isCurrentMember || canUseAlternateProfile);
+        var profileUsed = profile?.CanBeUsedBy(current.MemberId) == true;
         return new ScanTargetContext(target.Id, profileAvailable, profileUsed);
     }
 

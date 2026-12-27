@@ -58,7 +58,7 @@ const inputClassName = 'h-12 w-full min-w-0 rounded-[var(--radius-md)] border bo
 const labelClassName = 'grid gap-2 text-sm font-semibold text-[var(--text-secondary)]'
 
 function splitCommaList(value: string): string[] {
-  return [...new Set(value.split(',').map(item => item.trim()).filter(Boolean))]
+  return [...new Set(value.split(/[,，、]/).map(item => item.trim()).filter(Boolean))]
 }
 
 function joinList(value: string[]): string {

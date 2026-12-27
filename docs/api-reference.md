@@ -12,7 +12,7 @@ For front-end integration planning, see the [Frontend Integration Guide](./front
 - Books: book work create and read
 - Books: manual intake create, family library list and search, and book details
 - Family: home screen numbers
-- Recommendations: current member and per-member profile read and update
+- Recommendations: current member and per-member profile read and update, and scan recommendations
 - Wishlist: paged list, create, and fetch
 - Recognition: async book recognition job create and fetch
 - Scan purchase: candidate metadata review, duplicate confirmation, and family-library copy creation
@@ -431,7 +431,7 @@ Request body:
 - `candidate.source` is required
 - `candidate.sourceId` is required
 - `candidate.title` is required
-- `candidate.subtitle`, `candidate.authors`, `candidate.publisher`, `candidate.publishedDate`, `candidate.language`, `candidate.description`, `candidate.isbn10`, `candidate.isbn13`, `candidate.thumbnailUrl`, and `candidate.infoUrl` are optional
+- `candidate.subtitle`, `candidate.authors`, `candidate.publisher`, `candidate.publishedDate`, `candidate.language`, `candidate.description`, `candidate.isbn10`, `candidate.isbn13`, `candidate.thumbnailUrl`, `candidate.infoUrl`, and `candidate.categories` are optional
 - `candidate.authors` may be empty, but any blank string entries are rejected
 
 Behavior:
@@ -603,6 +603,48 @@ Returns:
 - `400 Bad Request` when the correction data is invalid.
 - `401 Unauthorized` when the caller is not signed in.
 - `404 Not Found` when the session or candidate does not exist for the current family.
+
+### `POST /api/family/current/scan-sessions/{scanSessionId}/recommendations`
+
+Starts scoring the pending candidates against the target member's saved preferences. Returns the current results instead
+when nothing has changed. A failed job starts again.
+
+Returns the same payload and status codes as the `GET` endpoint below.
+
+### `GET /api/family/current/scan-sessions/{scanSessionId}/recommendations`
+
+Returns the recommendation status and results. Poll it while `status` is `1`.
+
+```json
+{
+  "status": 2,
+  "results": [
+    {
+      "candidateId": "7a3f3a0e-0d5c-4a43-9d0b-0f8c5f0f1a11",
+      "score": 0.75,
+      "strength": 2,
+      "ageFit": 0,
+      "reasons": [{ "code": 5, "value": "Fantasy" }]
+    }
+  ]
+}
+```
+
+- `status`: `0` not started or outdated, `1` running, `2` ready, `3` failed, `4` the target member has no usable
+  preferences, `5` the target member does not share their profile with the caller.
+- `score` is from 0 to 1. `strength`: `0` weak, `1` possible, `2` strong. Both are `null` when nothing about the book
+  relates to the preferences.
+- `ageFit`: `0` unknown, `1` fits, `2` for younger readers, `3` for older readers.
+- `reasons` has up to two entries. `code`: `0` excluded author, `1` excluded genre, `2` excluded style, `3` for younger
+  readers, `4` for older readers, `5` favorite genre, `6` favorite style, `7` favorite author, `8` preferred language,
+  `9` age fits. `value` is the matching author, genre, or style, and is `null` for the other codes.
+- Results whose book or preferences have changed are left out, and so are purchased books.
+
+Returns:
+
+- `200 OK` with the payload.
+- `401 Unauthorized` when the caller is not signed in.
+- `404 Not Found` when the session does not exist, belongs to another family, or has expired.
 
 ### `POST /api/family/current/scan-sessions/{scanSessionId}/candidates/{candidateId}/purchase`
 

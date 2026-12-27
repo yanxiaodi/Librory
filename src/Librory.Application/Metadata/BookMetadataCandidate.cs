@@ -13,4 +13,9 @@ public sealed record BookMetadataCandidate(
     string? Isbn10,
     string? Isbn13,
     string? ThumbnailUrl,
-    string? InfoUrl);
+    string? InfoUrl,
+    IReadOnlyList<string>? Categories = null)
+{
+    public const int MaxCategoryCount = 20;
+    public const int MaxCategoryLength = 200;
+}

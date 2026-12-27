@@ -68,8 +68,7 @@ public sealed class ScanUploadEndpointsTests
         session.AddCandidate(ScanCandidate.Create(
             "Charlotte's Web",
             "High",
-            "E. B. White",
-            0.94m));
+            "E. B. White"));
 
         var dto = ScanSessionDtoFactory.Create(family, session);
 

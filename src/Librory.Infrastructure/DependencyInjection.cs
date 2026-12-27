@@ -4,11 +4,13 @@ using Librory.Application.Identity;
 using Librory.Application.Intake;
 using Librory.Application.Metadata;
 using Librory.Application.Recognition;
+using Librory.Application.Recommendations;
 using Librory.Infrastructure.Identity;
 using Librory.Infrastructure.Intake;
 using Librory.Infrastructure.Metadata.GoogleBooks;
 using Librory.Infrastructure.Metadata;
 using Librory.Infrastructure.Recognition;
+using Librory.Infrastructure.Recommendations;
 using Librory.Infrastructure.Persistence;
 using Librory.Infrastructure.Scanning;
 using Microsoft.EntityFrameworkCore;
@@ -42,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IBookRecognitionPipeline, BookRecognitionAgentWorkflow>();
         services.AddScoped<IBookRecognitionJobService, BookRecognitionJobService>();
         services.AddScoped<BookRecognitionJobProcessor>();
+        services.AddScoped<IScanRecommendationService, ScanRecommendationService>();
+        services.AddScoped<RecommendationJobProcessor>();
         services.AddOptions<GoogleBooksOptions>()
             .BindConfiguration(GoogleBooksOptions.SectionName);
         services.AddHttpClient<IBookMetadataSearchService, GoogleBooksMetadataSearchService>(client =>
@@ -53,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IScanPurchaseService, ScanPurchaseService>();
         services.AddHostedService<ScanCleanupHostedService>();
         services.AddHostedService<BookRecognitionJobProcessorHostedService>();
+        services.AddHostedService<RecommendationJobHostedService>();
         services.AddScoped<IExternalLoginService, ExternalLoginService>();
         services.AddScoped<IActiveMembershipReader, ActiveMembershipReader>();
 

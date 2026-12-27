@@ -4,10 +4,11 @@ import { PageFrame } from '@/components/shell/PageFrame'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { BookRecognitionResults } from '@/components/scans/BookRecognitionResults'
+import { useScanRecommendations } from '@/components/scans/useScanRecommendations'
 import { ShelfCameraCapture } from '@/components/scans/ShelfCameraCapture'
 import { useAuthSession } from '@/auth/AuthSessionContext'
 import { useLanguage } from '@/i18n/languageContext'
-import { MemberRole } from '@/lib/apiEnums'
+import { MemberRole, RecommendationStatus } from '@/lib/apiEnums'
 import { listMembers, type FamilyMember } from '@/lib/familyApi'
 import {
   createBookRecognitionJob,
@@ -233,6 +234,7 @@ export function ScansPage() {
   const [selectedMemberId, setSelectedMemberId] = React.useState(family?.memberId ?? '')
   const [membersFailed, setMembersFailed] = React.useState(false)
   const [scanSession, setScanSession] = React.useState<ScanSessionResponse | null>(null)
+  const recommendations = useScanRecommendations(scanSession)
   const [persistenceState, setPersistenceState] = React.useState<PersistenceState>('idle')
   const [reviewedCandidates, setReviewedCandidates] = React.useState<BookRecognitionJobResponse['candidates']>([])
   const [uploadError, setUploadError] = React.useState<ScanError | null>(null)
@@ -529,6 +531,10 @@ export function ScansPage() {
   }, [clearPollTimer])
 
   const status = t.scans.states[state]
+  // The session records the profile at scan time. Preferences added since then are used too.
+  const profileUsed = scanSession?.targetProfileUsed
+    || recommendations?.status === RecommendationStatus.Running
+    || recommendations?.status === RecommendationStatus.Ready
 
   return (
     <PageFrame
@@ -661,7 +667,7 @@ export function ScansPage() {
               <CardDescription>{t.scans.preparedFor(scanSession.targetMemberDisplayName)}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-2 text-sm leading-6 text-[var(--text-secondary)]">
-              <p>{scanSession.targetProfileUsed ? t.scans.profileUsed : scanSession.targetProfileAvailable ? t.scans.profileNotUsed : t.scans.profileMissing}</p>
+              <p>{profileUsed ? t.scans.profileUsed : scanSession.targetProfileAvailable ? t.scans.profileNotUsed : t.scans.profileMissing}</p>
               <p>{t.scans.languageContext(scanSession.inferredLanguage)}</p>
               {scanSession.hasMixedLanguages ? <p>{t.scans.mixedLanguages}</p> : null}
             </CardContent>
@@ -677,6 +683,8 @@ export function ScansPage() {
             persistedCandidates={scanSession?.candidates}
             members={allMembers}
             scanTargetMemberId={scanSession?.targetMemberId ?? selectedMemberId}
+            recommendations={recommendations}
+            recommendationMemberName={scanSession?.targetMemberDisplayName}
             persistencePending={persistenceState === 'saving'}
             onMetadataMatchesChange={handleMetadataMatchesChange}
             onPurchaseComplete={handlePurchaseComplete}

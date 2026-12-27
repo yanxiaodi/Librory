@@ -1,6 +1,36 @@
-import { FamilyInvitationStatus, MemberRole } from '@/lib/apiEnums'
+import { FamilyInvitationStatus, MemberRole, RecommendationReasonCode, RecommendationStrength } from '@/lib/apiEnums'
 import { ApiRequestError } from '@/lib/apiError'
 import type { Messages } from './en'
+
+// The API names known genres and styles in English. Other values are the member's own words.
+const categoryNames = new Map([
+  ['Adventure', '冒险'],
+  ['Animals', '动物'],
+  ['Biography', '传记'],
+  ['Coming of Age', '成长'],
+  ['Family', '家庭'],
+  ['Fantasy', '奇幻'],
+  ['Friendship', '友谊'],
+  ['Graphic Novel', '漫画'],
+  ['Historical Fiction', '历史小说'],
+  ['Humor', '幽默'],
+  ['Mystery', '推理'],
+  ['Nonfiction', '非虚构'],
+  ['Poetry', '诗歌'],
+  ['Picture Book', '绘本'],
+  ['Realistic Fiction', '现实小说'],
+  ['Science Fiction', '科幻'],
+  ['Character-driven', '人物驱动'],
+  ['Fast-paced', '快节奏'],
+  ['Illustrated', '有插图'],
+  ['Lyric', '抒情'],
+  ['Quiet', '安静'],
+  ['Reflective', '沉思'],
+  ['Series', '系列'],
+  ['Standalone', '单本'],
+])
+
+const categoryName = (value: string) => categoryNames.get(value) ?? value
 
 export const zh: Messages = {
   common: {
@@ -320,6 +350,33 @@ export const zh: Messages = {
       sessionExpired: '最近一次扫描已过期或已不可用。',
       sessionFailed: '无法加载最近一次扫描。',
       uploadFailed: '照片上传失败。',
+    },
+  },
+  recommendations: {
+    running: name => `正在判断这些书是否适合${name ? ` ${name}` : '当前成员'}…`,
+    failed: '暂时无法判断这些书是否合适，你仍然可以查看和购买。',
+    noPreferences: name => `填写${name ? ` ${name} ` : '当前成员'}的阅读偏好后，就能看到哪些书合适。`,
+    setUp: '填写偏好',
+    notAllowed: name => `${name ? `${name} ` : '该成员'}没有共享阅读偏好，因此不显示是否合适。`,
+    sort: '最合适的排在前面',
+    otherMatch: '只会判断第一条匹配的图书信息是否合适。',
+    noSignal: '没有发现与阅读偏好相关的信息。',
+    strengths: {
+      [RecommendationStrength.Weak]: '不太合适',
+      [RecommendationStrength.Possible]: '可能合适',
+      [RecommendationStrength.Strong]: '很合适',
+    },
+    reasons: {
+      [RecommendationReasonCode.ExcludedAuthor]: author => `不想看的作者：${author}`,
+      [RecommendationReasonCode.ExcludedGenre]: genre => `不想看的类型：${categoryName(genre)}`,
+      [RecommendationReasonCode.ExcludedStyle]: style => `不想看的风格：${categoryName(style)}`,
+      [RecommendationReasonCode.ForYoungerReaders]: () => '面向年龄更小的读者',
+      [RecommendationReasonCode.ForOlderReaders]: () => '面向年龄更大的读者',
+      [RecommendationReasonCode.FavoriteGenre]: genre => `喜欢的类型：${categoryName(genre)}`,
+      [RecommendationReasonCode.FavoriteStyle]: style => `喜欢的风格：${categoryName(style)}`,
+      [RecommendationReasonCode.FavoriteAuthor]: author => `喜欢的作者：${author}`,
+      [RecommendationReasonCode.PreferredLanguage]: () => '语言符合偏好',
+      [RecommendationReasonCode.AgeFits]: () => '适合阅读年龄',
     },
   },
   results: {

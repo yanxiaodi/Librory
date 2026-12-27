@@ -13,7 +13,6 @@ export type ScanCandidateResponse = {
   id: string
   displayTitle: string
   author: string | null
-  recommendationScore: number | null
   isAlreadyOwned: boolean
   duplicateMessage: string | null
   confidenceLabel: string
@@ -45,7 +44,6 @@ export interface CreateScanCandidateRequest {
   displayTitle: string
   confidenceLabel: string
   author?: string
-  recommendationScore?: number | null
   isAlreadyOwned?: boolean
   duplicateMessage?: string
   detectedLanguage?: number

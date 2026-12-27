@@ -102,12 +102,14 @@ describe('RecommendationProfileSection', () => {
     await waitForProfile(fetchMock)
     const notes = screen.getByLabelText(/preference notes/i)
     await user.type(notes, 'Enjoys stories.')
+    await user.type(screen.getByLabelText(/favorite genres/i), '奇幻，科幻、Humor')
     await user.click(screen.getByRole('button', { name: /save preferences/i }))
 
     expect(await screen.findByRole('status')).toHaveTextContent(/saved/i)
     const saveCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(saveCall?.[1]).toEqual(expect.objectContaining({ body: expect.stringContaining('"minimumAge":null') }))
     expect(saveCall?.[1]).toEqual(expect.objectContaining({ body: expect.stringContaining('"favoriteAuthors":[]') }))
+    expect(saveCall?.[1]).toEqual(expect.objectContaining({ body: expect.stringContaining('"favoriteGenres":["奇幻","科幻","Humor"]') }))
   })
 
   it('lets an administrator switch members and load another profile', async () => {

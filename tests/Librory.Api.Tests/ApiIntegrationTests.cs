@@ -244,14 +244,12 @@ public sealed class ApiIntegrationTests
                         "Charlotte's Web",
                         "High",
                         "E. B. White",
-                        0.92m,
                         false,
                         "Already owned by the family"),
                     new CreateScanCandidateRequest(
                         "Matilda",
                         "Medium",
-                        "Roald Dahl",
-                        0.78m)]));
+                        "Roald Dahl")]));
 
         await AssertSuccessAsync(createResponse);
 
@@ -360,14 +358,12 @@ public sealed class ApiIntegrationTests
                         "Charlotte's Web",
                         "High",
                         "E. B. White",
-                        0.92m,
                         false,
                         "Already owned by the family"),
                     new CreateScanCandidateRequest(
                         "Matilda",
                         "Medium",
-                        "Roald Dahl",
-                        0.78m)]));
+                        "Roald Dahl")]));
 
         await AssertSuccessAsync(createResponse);
 
@@ -381,7 +377,6 @@ public sealed class ApiIntegrationTests
                 "The Spider and the Pig",
                 "Medium",
                 "E. B. White",
-                0.87m,
                 false,
                 "Recheck duplicate after correction"));
 
@@ -396,7 +391,6 @@ public sealed class ApiIntegrationTests
         Assert.Equal("The Spider and the Pig", correctedCandidate.DisplayTitle);
         Assert.Equal("Medium", correctedCandidate.ConfidenceLabel);
         Assert.Equal("E. B. White", correctedCandidate.Author);
-        Assert.Null(correctedCandidate.RecommendationScore);
         Assert.False(correctedCandidate.IsAlreadyOwned);
         Assert.Equal("Recheck duplicate after correction", correctedCandidate.DuplicateMessage);
 
@@ -506,8 +500,7 @@ public sealed class ApiIntegrationTests
                     new CreateScanCandidateRequest(
                         "The Test Title",
                         "High",
-                        "E. B. White",
-                        0.92m)]));
+                        "E. B. White")]));
 
         await AssertSuccessAsync(createResponse);
 
@@ -565,8 +558,7 @@ public sealed class ApiIntegrationTests
                     new CreateScanCandidateRequest(
                         "The Test Title",
                         "High",
-                        "E. B. White",
-                        0.92m)]));
+                        "E. B. White")]));
 
         await AssertSuccessAsync(createResponse);
 
@@ -606,8 +598,7 @@ public sealed class ApiIntegrationTests
                     new CreateScanCandidateRequest(
                         "The Test Title",
                         "High",
-                        "E. B. White",
-                        0.92m)]));
+                        "E. B. White")]));
 
         await AssertSuccessAsync(createResponse);
 
@@ -655,8 +646,7 @@ public sealed class ApiIntegrationTests
                     new CreateScanCandidateRequest(
                         "The Test Title",
                         "High",
-                        "E. B. White",
-                        0.92m)]));
+                        "E. B. White")]));
 
         await AssertSuccessAsync(createResponse);
 
@@ -698,8 +688,7 @@ public sealed class ApiIntegrationTests
                     new CreateScanCandidateRequest(
                         "The Test Title",
                         "High",
-                        "E. B. White",
-                        0.92m)]));
+                        "E. B. White")]));
 
         await AssertSuccessAsync(createResponse);
 

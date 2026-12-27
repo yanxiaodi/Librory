@@ -14,6 +14,8 @@ export interface BookMetadataCandidateResponse {
   isbn13: string | null
   thumbnailUrl: string | null
   infoUrl: string | null
+  /** Missing on scans that were saved before categories were added. */
+  categories?: string[] | null
 }
 
 export interface BookRecognitionCandidateResponse {

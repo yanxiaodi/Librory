@@ -19,6 +19,25 @@ public sealed class RecommendationProfile
     public bool UsePrivateNotesInFamilyRecommendations { get; private set; }
     public Member Member { get; private set; } = null!;
 
+    /// <summary>Whether the profile holds any preference that <see cref="BookRecommendationRules"/> can use.</summary>
+    public bool HasScorablePreferences =>
+        MinimumAge.HasValue
+        || MaximumAge.HasValue
+        || FavoriteAuthors.Count > 0
+        || ExcludedAuthors.Count > 0
+        || FavoriteGenres.Count > 0
+        || ExcludedGenres.Count > 0
+        || FavoriteStyles.Count > 0
+        || ExcludedStyles.Count > 0
+        || PreferredBookLanguages.Count > 0;
+
+    /// <summary>Whether a family member may get recommendations that are based on this profile.</summary>
+    public bool CanBeUsedBy(Guid memberId) =>
+        memberId == MemberId || IsSharedForRecommendations;
+
+    public bool IsSharedForRecommendations =>
+        ProfileVisibility == ProfileVisibility.Family && UseInFamilyRecommendations;
+
     public void UpdatePreferences(
         int? minimumAge = null,
         int? maximumAge = null,

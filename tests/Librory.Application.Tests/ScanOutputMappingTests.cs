@@ -18,8 +18,7 @@ public class ScanOutputMappingTests
         var candidate = ScanCandidate.Create(
             "  charlotte s web!  ",
             confidenceLabel: "High",
-            author: "E. B. White",
-            recommendationScore: 0.94m);
+            author: "E. B. White");
 
         var dto = ScanCandidateDtoFactory.Create(family, candidate);
 
@@ -40,8 +39,7 @@ public class ScanOutputMappingTests
         var candidate = ScanCandidate.Create(
             "  charlotte s web!  ",
             confidenceLabel: "High",
-            author: "E. B. White",
-            recommendationScore: 0.94m);
+            author: "E. B. White");
         session.AddCandidate(candidate);
 
         var dto = ScanSessionDtoFactory.Create(family, session);
@@ -65,7 +63,6 @@ public class ScanOutputMappingTests
             "Matilda",
             confidenceLabel: "Medium",
             author: "Roald Dahl",
-            recommendationScore: 0.81m,
             duplicateMessage: "Manual review already noted this one.");
 
         var dto = ScanCandidateDtoFactory.Create(family, candidate);
@@ -80,8 +77,7 @@ public class ScanOutputMappingTests
         var family = Family.Create("The Yans");
         var candidate = ScanCandidate.Create(
             "Some Other Book",
-            confidenceLabel: "Low",
-            recommendationScore: 0.22m);
+            confidenceLabel: "Low");
 
         var dto = ScanCandidateDtoFactory.Create(family, candidate);
 
@@ -105,16 +101,5 @@ public class ScanOutputMappingTests
         Assert.Equal(PurchaseStatus.Purchased, dto.PurchaseStatus);
         Assert.False(dto.IsAlreadyOwned);
         Assert.Null(dto.DuplicateMessage);
-    }
-
-    [Fact]
-    public void Scan_candidate_dto_factory_does_not_expose_recommendation_scores_in_this_slice()
-    {
-        var family = Family.Create("The Yans");
-        var candidate = ScanCandidate.Create("Dune", "High", recommendationScore: 0.94m);
-
-        var dto = ScanCandidateDtoFactory.Create(family, candidate);
-
-        Assert.Null(dto.RecommendationScore);
     }
 }
