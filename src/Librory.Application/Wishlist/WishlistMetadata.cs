@@ -14,6 +14,13 @@ public static class WishlistMetadata
         return ScanCandidateMetadataSnapshotSerializer.Serialize([metadata], evidenceText: null);
     }
 
+    public static string? JoinAuthors(BookMetadataCandidate metadata)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+
+        return metadata.Authors.Count == 0 ? null : string.Join(", ", metadata.Authors);
+    }
+
     public static BookMetadataCandidate? Read(WishlistItem item)
     {
         ArgumentNullException.ThrowIfNull(item);

@@ -3,6 +3,7 @@ using Librory.Application.Families;
 using Librory.Application.Intake;
 using Librory.Application.Metadata;
 using Librory.Application.Scanning;
+using Librory.Application.Wishlist;
 using Librory.Domain.Models;
 using Librory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -132,6 +133,20 @@ public sealed class ScanPurchaseService : IScanPurchaseService
             cancellationToken);
         var edition = intake.Copy.BookEdition;
 
+        if (request.WishlistItemId.HasValue)
+        {
+            var boughtTitle = purchaseMetadata?.Title ?? candidate.DisplayTitle;
+            var boughtAuthor = purchaseMetadata is null ? candidate.Author : WishlistMetadata.JoinAuthors(purchaseMetadata);
+            var wishlistItem = await db.WishlistItems.SingleOrDefaultAsync(
+                item => item.Id == request.WishlistItemId.Value && item.FamilyId == current.FamilyId,
+                cancellationToken);
+            // The purchase is valid without the wish. Someone may have removed it, or the person bought another book.
+            if (wishlistItem?.IsSameBook(boughtTitle, boughtAuthor) == true)
+            {
+                db.WishlistItems.Remove(wishlistItem);
+            }
+        }
+
         if (purchaseMetadata is not null)
         {
             var existingSnapshot = ScanCandidateMetadataSnapshotSerializer.Deserialize(candidate.MetadataMatchesJson);
@@ -145,18 +160,6 @@ public sealed class ScanPurchaseService : IScanPurchaseService
         }
 
         candidate.MarkPurchased(intake.Copy.Id, request.PurchaseRequestId, purchasedAt);
-        if (request.WishlistItemId.HasValue)
-        {
-            // Someone else may have removed the wish already. The purchase is still valid.
-            var wishlistItem = await db.WishlistItems.SingleOrDefaultAsync(
-                item => item.Id == request.WishlistItemId.Value && item.FamilyId == current.FamilyId,
-                cancellationToken);
-            if (wishlistItem is not null)
-            {
-                db.WishlistItems.Remove(wishlistItem);
-            }
-        }
-
         try
         {
             await db.SaveChangesAsync(cancellationToken);

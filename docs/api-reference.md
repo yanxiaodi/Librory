@@ -658,7 +658,7 @@ Request highlights:
 - `duplicateResolution` is `1 = existing edition`, `2 = same work/new edition`, or `3 = new work/edition`.
 - `duplicateStatus` must be `2 = ConfirmedDuplicate` when the server reports a duplicate. A no-duplicate result is automatically saved as `1 = ConfirmedUnique`.
 - Purchase time defaults to the current UTC time and optional store, price, condition, shelf location, and intake notes are accepted. Purchase location is not part of this endpoint.
-- `wishlistItemId` is optional. The wishlist item is removed together with the purchase. An item that no longer exists or belongs to another family is ignored.
+- `wishlistItemId` is optional. The wishlist item is removed together with the purchase. It is ignored when it no longer exists, belongs to another family, or is a different book from the one bought.
 
 Behavior:
 
@@ -784,7 +784,7 @@ Behavior:
   `metadata` replace the ones in the request.
 - Accepts optional work and edition references.
 - A book is already on the list when the titles match, ignoring case, spaces, and punctuation, and the authors do not
-  conflict. The existing item is returned, and new metadata is saved on it when it has none.
+  conflict. The existing item is returned, also for simultaneous requests, and new metadata is saved on it when it has none.
 - Titles and authors can have at most 300 characters.
 - Returns `400` when the requested work/edition combination is invalid.
 
@@ -841,7 +841,7 @@ Returns:
 ### `GET /api/family/current/scan-sessions/{scanSessionId}/wishlist-matches`
 
 Returns the scanned books that are on the wishlist and not bought yet, as a list of `candidateId`, `wishlistItemId`, and the
-item's `title`. It compares the recognized title and the first metadata match.
+item's `title`. It compares the first metadata match, or the recognized title when there is no match.
 
 Returns:
 

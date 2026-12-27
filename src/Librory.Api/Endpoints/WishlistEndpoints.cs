@@ -1,7 +1,6 @@
 using Librory.Api.Contracts;
 using Librory.Application.Families;
 using Librory.Application.Intake;
-using Librory.Application.Metadata;
 using Librory.Application.Scanning;
 using Librory.Application.Wishlist;
 using Librory.Api.Validation;
@@ -150,7 +149,17 @@ internal static class WishlistEndpoints
 
         var metadata = request.Metadata?.ToCandidate();
         var title = metadata?.Title ?? request.Title!;
-        var author = metadata is null ? request.Author : JoinAuthors(metadata) ?? request.Author;
+        var author = metadata is null ? request.Author : WishlistMetadata.JoinAuthors(metadata) ?? request.Author;
+
+        // Adding a book is serialized per family, so that two requests for the same book cannot both miss the other's item.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM librory.families WHERE \"Id\" = {current.FamilyId} FOR NO KEY UPDATE",
+            cancellationToken);
+        // Keeps an item from being removed or bought between reading it and saving metadata on it.
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM librory.wishlist_items WHERE \"FamilyId\" = {current.FamilyId} FOR UPDATE",
+            cancellationToken);
 
         var family = await db.Families
             .Include(x => x.WishlistItems)
@@ -176,6 +185,7 @@ internal static class WishlistEndpoints
             {
                 existingItem.SaveMetadata(title, author, WishlistMetadata.Serialize(metadata));
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
 
             return Results.Ok(WishlistItemDtoFactory.Create(existingItem));
@@ -229,6 +239,7 @@ internal static class WishlistEndpoints
 
         db.WishlistItems.Add(wishlistItem);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return Results.Created(
             $"/api/family/current/wishlist/{wishlistItem.Id}",
@@ -359,9 +370,10 @@ internal static class WishlistEndpoints
         {
             var metadata = ScanCandidateMetadataSnapshotSerializer.Deserialize(candidate.MetadataMatchesJson)
                 ?.Matches.FirstOrDefault();
-            var item = items.FirstOrDefault(x =>
-                x.IsSameBook(candidate.DisplayTitle, candidate.Author)
-                || (metadata is not null && x.IsSameBook(metadata.Title, JoinAuthors(metadata))));
+            // The first match is what the person buys unless they choose another one, so it decides which wish is met.
+            var item = items.FirstOrDefault(x => metadata is null
+                ? x.IsSameBook(candidate.DisplayTitle, candidate.Author)
+                : x.IsSameBook(metadata.Title, WishlistMetadata.JoinAuthors(metadata)));
             if (item is not null)
             {
                 matches.Add(new ScanWishlistMatchResponse(candidate.Id, item.Id, item.Title));
@@ -387,10 +399,5 @@ internal static class WishlistEndpoints
         PurchaseValidation.AddMaxLength(errors, "title", request.Title, MaxTitleLength);
         PurchaseValidation.AddMaxLength(errors, "author", request.Author, MaxAuthorLength);
         return errors;
-    }
-
-    private static string? JoinAuthors(BookMetadataCandidate metadata)
-    {
-        return metadata.Authors.Count == 0 ? null : string.Join(", ", metadata.Authors);
     }
 }

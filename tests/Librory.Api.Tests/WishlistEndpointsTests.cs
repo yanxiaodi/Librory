@@ -282,6 +282,98 @@ public sealed class WishlistEndpointsTests
         Assert.Equal(matilda.WishlistItemId, Assert.Single(matches!).WishlistItemId);
     }
 
+    [Fact]
+    public async Task A_scan_purchase_keeps_the_wish_for_a_different_book()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        var login = await LoginAsync(client, "Alice");
+        var dune = await AddAsync(client, new CreateWishlistItemRequest("Dune", "Frank Herbert"));
+        var messiah = Matilda with { SourceId = "dune-2", Title = "Dune Messiah", Authors = ["Frank Herbert"], Isbn13 = null };
+        var session = await CreateSessionAsync(
+            client,
+            new CreateScanCandidateRequest("Dune", "High", MetadataMatches: [messiah]));
+
+        Assert.Empty((await client.GetFromJsonAsync<ScanWishlistMatchResponse[]>(MatchesPath(session)))!);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/family/current/scan-sessions/{session.ScanSessionId}/candidates/{session.Candidates[0].Id}/purchase",
+            new ConfirmScanPurchaseRequest(
+                Guid.NewGuid(),
+                login.MemberId,
+                SelectedMetadata: messiah,
+                WishlistItemId: dune.WishlistItemId));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(["Dune"], (await ListAsync(client)).Items.Select(x => x.Title));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Choosing_a_new_work_ignores_the_linked_book(bool linkEdition)
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        var login = await LoginAsync(client, "Alice");
+        var import = await client.PostAsJsonAsync("/api/book-metadata/import", new BookMetadataImportRequest(Matilda));
+        var work = (await import.Content.ReadFromJsonAsync<BookWorkResponse>())!;
+        var linked = linkEdition
+            ? new CreateWishlistItemRequest("Matilda", BookEditionId: work.Editions[0].BookEditionId)
+            : new CreateWishlistItemRequest("Matilda", BookWorkId: work.BookWorkId);
+        var first = await AddAsync(client, linked);
+        await PurchaseAsync(client, first, new ConfirmWishlistPurchaseRequest(login.MemberId));
+        var second = await AddAsync(client, linked);
+
+        var response = await PurchaseAsync(client, second, new ConfirmWishlistPurchaseRequest(
+            login.MemberId,
+            DuplicateResolution.NewWork,
+            BookCopyDuplicateStatus.ConfirmedDuplicate));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var copy = await response.Content.ReadFromJsonAsync<BookCopyResponse>();
+        var unchangedWork = await client.GetFromJsonAsync<BookWorkResponse>($"/api/book-works/{work.BookWorkId}");
+        Assert.DoesNotContain(unchangedWork!.Editions, edition => edition.BookEditionId == copy!.BookEditionId);
+    }
+
+    [Fact]
+    public async Task Simultaneous_requests_for_one_book_return_the_same_item()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        await LoginAsync(client, "Alice");
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+            client.PostAsJsonAsync(WishlistPath, new CreateWishlistItemRequest("Dune", "Frank Herbert"))));
+
+        Assert.All(responses, response => Assert.True(response.IsSuccessStatusCode));
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        var items = await Task.WhenAll(responses.Select(x => x.Content.ReadFromJsonAsync<WishlistItemDto>()));
+        Assert.Single(items.Select(x => x!.WishlistItemId).Distinct());
+        Assert.Equal(1, (await ListAsync(client)).TotalCount);
+    }
+
+    [Fact]
+    public async Task Adding_metadata_while_the_item_is_removed_or_bought_does_not_fail()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        var login = await LoginAsync(client, "Alice");
+
+        for (var round = 0; round < 10; round++)
+        {
+            var title = $"Book {round}";
+            var item = await AddAsync(client, new CreateWishlistItemRequest(title));
+            var responses = await Task.WhenAll(
+                client.PostAsJsonAsync(WishlistPath, new CreateWishlistItemRequest(Metadata: Matilda with { Title = title })),
+                round % 2 == 0
+                    ? client.DeleteAsync($"{WishlistPath}/{item.WishlistItemId}")
+                    : PurchaseAsync(client, item, new ConfirmWishlistPurchaseRequest(login.MemberId)));
+
+            Assert.All(responses, response => Assert.True(response.IsSuccessStatusCode, response.StatusCode.ToString()));
+        }
+    }
+
     private static string MatchesPath(ScanSessionResponse session) =>
         $"/api/family/current/scan-sessions/{session.ScanSessionId}/wishlist-matches";
 

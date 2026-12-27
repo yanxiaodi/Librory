@@ -47,7 +47,9 @@ Brian Herbert".
 
 - Adding a book that is already on the list returns the existing item. If that item has no metadata, the new metadata is
   saved on it.
-- A scanned book is marked as "on your wishlist" when its recognized title or its first metadata match is the same book.
+- A scanned book is marked as "on your wishlist" when its first metadata match is the same book. The recognized title is
+  compared only when there is no match, because the match is what gets bought.
+- Adding is serialized per family, so simultaneous requests for one book return the same item.
 
 ### Buying
 
@@ -55,7 +57,7 @@ There are two ways to buy, and both use the duplicate checks and the ownership r
 
 - From the wishlist page, with the owner and optional purchase details.
 - From a scan. When the scanned book is shown as on the wishlist, the web app sends that item's id with the purchase, and the
-  item is removed with it. The server never guesses which item to remove.
+  item is removed with it. The server removes it only when it is the same book as the one bought.
 
 ## API Design
 

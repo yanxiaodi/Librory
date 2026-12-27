@@ -115,7 +115,9 @@ internal static class BookPurchaseRecorder
                 ?? throw new InvalidOperationException("Metadata import did not create a book edition.");
         }
 
-        if (request.LinkedEdition is not null)
+        // The links are only a default. "New work" says that the bought book is a different one.
+        var useLinks = request.DuplicateResolution == DuplicateResolution.NotSpecified;
+        if (useLinks && request.LinkedEdition is not null)
         {
             return request.LinkedEdition;
         }
@@ -130,7 +132,7 @@ internal static class BookPurchaseRecorder
                 Format: request.Format,
                 PublicationYear: request.PublicationYear,
                 ReuseExistingEditionByIsbn: false,
-                TargetWork: request.LinkedWork));
+                TargetWork: useLinks ? request.LinkedWork : null));
 
         return importResult.Edition
             ?? throw new InvalidOperationException("Metadata import did not create a book edition.");
