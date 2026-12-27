@@ -32,7 +32,7 @@ type ProfileFormState = {
   preferenceNotes: string
   profileVisibility: 'Family' | 'Private'
   useInFamilyRecommendations: boolean
-  usePrivateNotesInFamilyRecommendations: boolean
+  sendPrivateNotesToAi: boolean
 }
 
 type ProfileError = 'membersFailed' | 'forbidden' | 'loadFailed' | 'invalidAge' | 'saveFailed'
@@ -51,7 +51,7 @@ const emptyForm: ProfileFormState = {
   preferenceNotes: '',
   profileVisibility: 'Family',
   useInFamilyRecommendations: true,
-  usePrivateNotesInFamilyRecommendations: false,
+  sendPrivateNotesToAi: false,
 }
 
 const inputClassName = 'h-12 w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 font-normal text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--accent-subtle)] disabled:cursor-not-allowed disabled:opacity-60'
@@ -87,7 +87,7 @@ function toForm(profile: RecommendationProfile | null): ProfileFormState {
     preferenceNotes: profile.preferenceNotes ?? '',
     profileVisibility: profile.profileVisibility === ProfileVisibility.Private ? 'Private' : 'Family',
     useInFamilyRecommendations: profile.useInFamilyRecommendations,
-    usePrivateNotesInFamilyRecommendations: profile.usePrivateNotesInFamilyRecommendations ?? false,
+    sendPrivateNotesToAi: profile.sendPrivateNotesToAi ?? false,
   }
 }
 
@@ -108,7 +108,7 @@ function toPayload(form: ProfileFormState, includePrivateFields: boolean): Recom
     useInFamilyRecommendations: form.useInFamilyRecommendations,
     ...(includePrivateFields ? {
       preferenceNotes: form.preferenceNotes.trim() || null,
-      usePrivateNotesInFamilyRecommendations: form.usePrivateNotesInFamilyRecommendations,
+      sendPrivateNotesToAi: form.sendPrivateNotesToAi,
     } : {}),
   }
 }
@@ -319,7 +319,7 @@ export function RecommendationProfileSection({ isAdmin, currentMemberId, refresh
                   </select>
                 </label>
                 <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.useInFamilyRecommendations} disabled={!canEdit || loadingProfile} onChange={event => updateField('useInFamilyRecommendations', event.target.checked)} /> {t.profile.useInFamily}</label>
-                {isProfileOwner ? <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.usePrivateNotesInFamilyRecommendations} disabled={!canEdit || loadingProfile} onChange={event => updateField('usePrivateNotesInFamilyRecommendations', event.target.checked)} /> {t.profile.useNotesInFamily}</label> : null}
+                {isProfileOwner ? <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]"><input type="checkbox" checked={form.sendPrivateNotesToAi} disabled={!canEdit || loadingProfile} onChange={event => updateField('sendPrivateNotesToAi', event.target.checked)} /> {t.profile.sendNotesToAi}</label> : null}
                 {canEdit ? <Button type="submit" disabled={saving || loadingProfile}>{saving ? t.profile.saving : t.profile.save}</Button> : <p className="text-sm text-[var(--text-secondary)]">{t.profile.readOnly}</p>}
               </>
             ) : null}

@@ -33,6 +33,7 @@ const recommendationReasons: Record<RecommendationReasonCode, (value: string) =>
   [RecommendationReasonCode.FavoriteAuthor]: author => `Favorite author: ${author}`,
   [RecommendationReasonCode.PreferredLanguage]: () => 'In a preferred language',
   [RecommendationReasonCode.AgeFits]: () => 'Suits the reading age',
+  [RecommendationReasonCode.OverallPreferences]: () => 'Based on the reading preferences as a whole',
 }
 
 const themeNames: Record<ThemeName, string> = {
@@ -314,7 +315,7 @@ export const en = {
     visibleToFamily: 'Family',
     visibleToMember: 'Private',
     useInFamily: 'Use in family recommendations',
-    useNotesInFamily: 'Use private notes in family recommendations',
+    sendNotesToAi: 'Use private notes in recommendations (sent to AI, never shown to others)',
     save: 'Save preferences',
     saving: 'Saving…',
     saved: 'Preferences saved.',
@@ -410,6 +411,7 @@ export const en = {
     notAllowed: (name: string) => `${name || 'This member'} does not share reading preferences, so fit is not shown.`,
     sort: 'Best match first',
     otherMatch: 'Fit is only checked for the first metadata match.',
+    explanation: (text: string) => `AI: ${text}`,
     noSignal: 'No link to the reading preferences found.',
     strengths: recommendationStrengths,
     reasons: recommendationReasons,

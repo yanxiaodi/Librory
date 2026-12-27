@@ -22,7 +22,7 @@ public sealed class RecommendationJobHostedService(
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
                     var processor = scope.ServiceProvider.GetRequiredService<RecommendationJobProcessor>();
-                    await processor.ProcessJobsAsync(DateTimeOffset.UtcNow, stoppingToken);
+                    await processor.ProcessJobsAsync(stoppingToken);
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
                 {

@@ -315,7 +315,7 @@ export const zh: Messages = {
     visibleToFamily: '全家',
     visibleToMember: '仅自己',
     useInFamily: '用于家庭推荐',
-    useNotesInFamily: '家庭推荐时也参考我的私人备注',
+    sendNotesToAi: '推荐时参考我的私人备注（会发送给 AI，不会给其他人看）',
     save: '保存偏好',
     saving: '正在保存…',
     saved: '偏好已保存。',
@@ -398,6 +398,7 @@ export const zh: Messages = {
     notAllowed: name => `${name ? `${name} ` : '该成员'}没有共享阅读偏好，因此不显示是否合适。`,
     sort: '最合适的排在前面',
     otherMatch: '只会判断第一条匹配的图书信息是否合适。',
+    explanation: text => `AI 判断：${text}`,
     noSignal: '没有发现与阅读偏好相关的信息。',
     strengths: {
       [RecommendationStrength.Weak]: '不太合适',
@@ -415,6 +416,7 @@ export const zh: Messages = {
       [RecommendationReasonCode.FavoriteAuthor]: author => `喜欢的作者：${author}`,
       [RecommendationReasonCode.PreferredLanguage]: () => '语言符合偏好',
       [RecommendationReasonCode.AgeFits]: () => '适合阅读年龄',
+      [RecommendationReasonCode.OverallPreferences]: () => '根据整体阅读偏好判断',
     },
   },
   results: {

@@ -406,10 +406,10 @@ namespace Librory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<bool>("UseInFamilyRecommendations")
+                    b.Property<bool>("SendPrivateNotesToAi")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("UsePrivateNotesInFamilyRecommendations")
+                    b.Property<bool>("UseInFamilyRecommendations")
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");

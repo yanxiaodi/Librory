@@ -19,7 +19,7 @@ The project is in active development and has no release yet.
 | Family wishlist, from adding a book to buying it | Working in API and web |
 | Manual book intake | API only, no web screens yet |
 | Family library list, search and book details | Working in API and web |
-| Personalized recommendations | Scores and reasons from saved preferences work in API and web; AI is not implemented |
+| Personalized recommendations | Working in API and web, from saved preferences and, when configured, AI |
 | English and Chinese UI | Working in API and web |
 
 See [Story Progress](docs/story-progress.md) for the detailed breakdown.
@@ -82,7 +82,7 @@ dotnet user-secrets --project src/Librory.Api set "GoogleBooks:ApiKey" "<key>"
 | --- | --- | --- |
 | `Authentication:Google:ClientId`, `Authentication:Google:ClientSecret` | Google sign-in | Google sign-in fails |
 | `Authentication:Microsoft:ClientId`, `Authentication:Microsoft:ClientSecret` | Microsoft sign-in | Microsoft sign-in fails |
-| `AgentFramework:AzureOpenAI:Endpoint`, `:ApiKey`, `:DeploymentName` | Book recognition from photos | Recognition returns no candidates |
+| `AgentFramework:AzureOpenAI:Endpoint`, `:ApiKey`, `:DeploymentName` | Book recognition from photos, and AI recommendations | Recognition returns no candidates, and recommendations use rules only |
 | `GoogleBooks:ApiKey` | Reliable metadata lookup | Anonymous requests, which may be limited or rejected |
 
 [Deployment](docs/deployment.md) describes every setting. To test the camera on a phone, see

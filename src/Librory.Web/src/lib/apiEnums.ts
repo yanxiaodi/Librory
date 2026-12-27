@@ -35,5 +35,6 @@ export const RecommendationReasonCode = {
   FavoriteAuthor: 7,
   PreferredLanguage: 8,
   AgeFits: 9,
+  OverallPreferences: 10,
 } as const
 export type RecommendationReasonCode = (typeof RecommendationReasonCode)[keyof typeof RecommendationReasonCode]

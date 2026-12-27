@@ -24,6 +24,6 @@ public static class RecommendationProfileResponseFactory
             includePrivateNotes ? dto.PreferenceNotes : null,
             dto.ProfileVisibility,
             dto.UseInFamilyRecommendations,
-            includePrivateNotes ? dto.UsePrivateNotesInFamilyRecommendations : null);
+            includePrivateNotes ? dto.SendPrivateNotesToAi : null);
     }
 }

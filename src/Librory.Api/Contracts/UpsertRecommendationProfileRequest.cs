@@ -18,7 +18,7 @@ public sealed class UpsertRecommendationProfileRequest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public JsonElement PreferenceNotes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public JsonElement ProfileVisibility { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public JsonElement UseInFamilyRecommendations { get; init; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public JsonElement UsePrivateNotesInFamilyRecommendations { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public JsonElement SendPrivateNotesToAi { get; init; }
 
     public UpsertRecommendationProfileRequest()
     {
@@ -37,7 +37,7 @@ public sealed class UpsertRecommendationProfileRequest
         string? preferenceNotes = null,
         ProfileVisibility? profileVisibility = null,
         bool? useInFamilyRecommendations = null,
-        bool? usePrivateNotesInFamilyRecommendations = null)
+        bool? sendPrivateNotesToAi = null)
     {
         MinimumAge = ToElement(minimumAge);
         MaximumAge = ToElement(maximumAge);
@@ -51,7 +51,7 @@ public sealed class UpsertRecommendationProfileRequest
         PreferenceNotes = ToElement(preferenceNotes);
         ProfileVisibility = ToElement(profileVisibility);
         UseInFamilyRecommendations = ToElement(useInFamilyRecommendations);
-        UsePrivateNotesInFamilyRecommendations = ToElement(usePrivateNotesInFamilyRecommendations);
+        SendPrivateNotesToAi = ToElement(sendPrivateNotesToAi);
     }
 
     public RecommendationProfileChanges ToChanges() => new()
@@ -80,12 +80,12 @@ public sealed class UpsertRecommendationProfileRequest
         ProfileVisibility = ReadValue(ProfileVisibility, default(ProfileVisibility)),
         UseInFamilyRecommendationsSpecified = IsNonNullSpecified(UseInFamilyRecommendations),
         UseInFamilyRecommendations = ReadValue(UseInFamilyRecommendations, true),
-        UsePrivateNotesInFamilyRecommendationsSpecified = IsNonNullSpecified(UsePrivateNotesInFamilyRecommendations),
-        UsePrivateNotesInFamilyRecommendations = ReadValue(UsePrivateNotesInFamilyRecommendations, false),
+        SendPrivateNotesToAiSpecified = IsNonNullSpecified(SendPrivateNotesToAi),
+        SendPrivateNotesToAi = ReadValue(SendPrivateNotesToAi, false),
     };
 
     public bool HasPrivatePreferenceFields =>
-        IsSpecified(PreferenceNotes) || IsNonNullSpecified(UsePrivateNotesInFamilyRecommendations);
+        IsSpecified(PreferenceNotes) || IsNonNullSpecified(SendPrivateNotesToAi);
 
     private static bool IsSpecified(JsonElement element) => element.ValueKind != JsonValueKind.Undefined;
 

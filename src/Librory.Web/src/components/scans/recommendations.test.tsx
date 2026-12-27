@@ -43,9 +43,9 @@ const session: ScanSessionResponse = {
 }
 
 const results: CandidateRecommendation[] = [
-  { candidateId: 'strong', score: 0.75, strength: RecommendationStrength.Strong, ageFit: 0, reasons: [{ code: RecommendationReasonCode.FavoriteGenre, value: 'Fantasy' }] },
-  { candidateId: 'weak', score: 0.2, strength: RecommendationStrength.Weak, ageFit: 0, reasons: [{ code: RecommendationReasonCode.ExcludedAuthor, value: 'Someone' }] },
-  { candidateId: 'unknown', score: null, strength: null, ageFit: 0, reasons: [] },
+  { candidateId: 'strong', score: 0.75, strength: RecommendationStrength.Strong, ageFit: 0, reasons: [{ code: RecommendationReasonCode.FavoriteGenre, value: 'Fantasy' }], explanation: { english: 'A quest full of magic.', chinese: '一场充满魔法的冒险。' } },
+  { candidateId: 'weak', score: 0.2, strength: RecommendationStrength.Weak, ageFit: 0, reasons: [{ code: RecommendationReasonCode.ExcludedAuthor, value: 'Someone' }], explanation: null },
+  { candidateId: 'unknown', score: null, strength: null, ageFit: 0, reasons: [], explanation: null },
 ]
 
 const ready: ScanRecommendationsResponse = { status: RecommendationStatus.Ready, results }
@@ -105,6 +105,7 @@ describe('scan recommendations', () => {
 
     expect(await screen.findByText('Strong match')).toBeVisible()
     expect(screen.getByText('Favorite genre: Fantasy')).toBeVisible()
+    expect(screen.getByText('AI: A quest full of magic.')).toBeVisible()
     expect(screen.getByText('Excluded author: Someone')).toBeVisible()
     expect(screen.getByText('No link to the reading preferences found.')).toBeVisible()
     expect(requests).toEqual(['POST', 'GET', 'GET'])
@@ -112,6 +113,14 @@ describe('scan recommendations', () => {
 
     await user.click(screen.getByRole('button', { name: 'Best match first' }))
     expect(titles()).toEqual(['Strong book', 'Unknown book', 'Weak book'])
+  })
+
+  it('shows results from the rules while AI is still working', async () => {
+    stubResponses({ status: RecommendationStatus.Running, results })
+    renderPage()
+
+    expect(await screen.findByText('Strong match')).toBeVisible()
+    expect(screen.getByText('Checking fit for Mia…')).toBeVisible()
   })
 
   it('starts again when results became outdated while they were calculated', async () => {
@@ -140,6 +149,10 @@ describe('scan recommendations', () => {
 
     change({ author: 'Roald Dahl' })
     await waitFor(() => expect(requests).toEqual(['POST', 'POST']))
+
+    // Without a metadata match, AI judges the title.
+    change({ author: 'Roald Dahl', displayTitle: 'Matilda' })
+    await waitFor(() => expect(requests).toEqual(['POST', 'POST', 'POST']))
   })
 
   it('hides the result of a book while its title is being corrected', async () => {
@@ -265,5 +278,7 @@ describe('scan recommendations', () => {
     expect(await screen.findByText('很合适')).toBeVisible()
     expect(screen.getByText('喜欢的类型：奇幻')).toBeVisible()
     expect(screen.getByText('不想看的作者：Someone')).toBeVisible()
+    expect(screen.getByText('AI 判断：一场充满魔法的冒险。')).toBeVisible()
+    expect(screen.queryByText(/A quest/)).not.toBeInTheDocument()
   })
 })

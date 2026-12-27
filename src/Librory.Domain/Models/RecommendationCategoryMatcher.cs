@@ -38,11 +38,17 @@ internal static class RecommendationCategoryMatcher
         ["Standalone"] = ["单本", "独立成篇"],
     };
 
-    public static string? FindGenre(IEnumerable<string> preferences, IReadOnlyList<string> categories) =>
-        Find(preferences, categories, GenreAliases);
+    public static string? FindGenre(
+        IEnumerable<string> preferences,
+        IReadOnlyList<string> categories,
+        IReadOnlyList<string>? judged) =>
+        Find(preferences, categories, judged ?? [], GenreAliases);
 
-    public static string? FindStyle(IEnumerable<string> preferences, IReadOnlyList<string> categories) =>
-        Find(preferences, categories, StyleAliases);
+    public static string? FindStyle(
+        IEnumerable<string> preferences,
+        IReadOnlyList<string> categories,
+        IReadOnlyList<string>? judged) =>
+        Find(preferences, categories, judged ?? [], StyleAliases);
 
     public static bool IsJuvenile(IReadOnlyList<string> categories) =>
         ContainsAny(categories, "juvenile", "children's", "children’s", "儿童");
@@ -54,19 +60,19 @@ internal static class RecommendationCategoryMatcher
     private static string? Find(
         IEnumerable<string> preferences,
         IReadOnlyList<string> categories,
+        IReadOnlyList<string> judged,
         Dictionary<string, string[]> aliases)
     {
         var terms = categories.SelectMany(GetTerms).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (terms.Count == 0) return null;
 
         foreach (var preference in preferences)
         {
             var known = aliases.FirstOrDefault(pair =>
                 pair.Key.Equals(preference, StringComparison.OrdinalIgnoreCase)
                 || pair.Value.Contains(preference, StringComparer.OrdinalIgnoreCase));
-            var matches = known.Key is null
+            var matches = judged.Contains(preference, StringComparer.OrdinalIgnoreCase) || (known.Key is null
                 ? terms.Contains(preference)
-                : terms.Contains(known.Key) || known.Value.Any(terms.Contains);
+                : terms.Contains(known.Key) || known.Value.Any(terms.Contains));
 
             if (matches) return known.Key ?? preference;
         }

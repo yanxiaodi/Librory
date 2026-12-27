@@ -6,17 +6,20 @@ using Microsoft.Extensions.Logging;
 
 namespace Librory.Infrastructure.Recommendations;
 
-public sealed class RecommendationJobProcessor(LibroryDbContext db, ILogger<RecommendationJobProcessor> logger)
+public sealed class RecommendationJobProcessor(
+    LibroryDbContext db,
+    IBookRecommendationAdvisor advisor,
+    ILogger<RecommendationJobProcessor> logger)
 {
     private const int MaxJobsPerSweep = 20;
 
     /// <summary>Runs waiting jobs, and jobs whose lease has expired because an earlier attempt stopped.</summary>
-    public async Task ProcessJobsAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task ProcessJobsAsync(CancellationToken cancellationToken)
     {
         for (var count = 0; count < MaxJobsPerSweep; count++)
         {
             db.ChangeTracker.Clear();
-            var job = await ClaimNextJobAsync(now, cancellationToken);
+            var job = await ClaimNextJobAsync(cancellationToken);
             if (job is null)
             {
                 return;
@@ -33,9 +36,7 @@ public sealed class RecommendationJobProcessor(LibroryDbContext db, ILogger<Reco
 
             try
             {
-                var results = await RecommendAsync(job.ScanSessionId, cancellationToken);
-                job.Complete(RecommendationResultSerializer.Serialize(results), DateTimeOffset.UtcNow);
-                await db.SaveChangesAsync(cancellationToken);
+                await RunAttemptAsync(job, cancellationToken);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -49,10 +50,12 @@ public sealed class RecommendationJobProcessor(LibroryDbContext db, ILogger<Reco
         }
     }
 
-    private async Task<RecommendationJob?> ClaimNextJobAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<RecommendationJob?> ClaimNextJobAsync(CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
+        // AI can take a minute for an earlier job in the sweep, so each claim needs the current time.
+        var now = DateTimeOffset.UtcNow;
         var job = await db.RecommendationJobs
             .FromSqlInterpolated($"""
                 SELECT * FROM librory.recommendation_jobs
@@ -74,23 +77,67 @@ public sealed class RecommendationJobProcessor(LibroryDbContext db, ILogger<Reco
         return job;
     }
 
+    private async Task RunAttemptAsync(RecommendationJob job, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var results = await RecommendAsync(job, cancellationToken);
+            job.Complete(RecommendationResultSerializer.Serialize(results), DateTimeOffset.UtcNow);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested && job.Status == RecommendationJobStatus.Running)
+        {
+            job.ReturnToQueue(DateTimeOffset.UtcNow);
+        }
+
+        // Save the outcome even while the API is shutting down.
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
     private async Task<IReadOnlyList<CandidateRecommendation>> RecommendAsync(
-        Guid scanSessionId,
+        RecommendationJob job,
         CancellationToken cancellationToken)
     {
         var session = await db.ScanSessions
             .AsNoTracking()
             .Include(x => x.Candidates)
-            .SingleAsync(x => x.Id == scanSessionId, cancellationToken);
+            .SingleAsync(x => x.Id == job.ScanSessionId, cancellationToken);
         var profile = await db.FindTargetProfileAsync(session, cancellationToken);
-        if (profile is null)
+        if (profile is null || session.IsExpired())
         {
             return [];
         }
 
-        return session.Candidates
+        var recommender = new CandidateRecommender(profile, advisor.Version);
+        var candidates = session.Candidates
             .Where(candidate => candidate.PurchaseStatus == PurchaseStatus.Pending)
-            .Select(candidate => CandidateRecommender.Recommend(profile, candidate))
+            .OrderByDescending(candidate => candidate.RecognitionRank)
             .ToList();
+
+        // Keep finished results, so that correcting one book does not ask AI about the others again.
+        var finished = RecommendationResultSerializer.Deserialize(job.ResultJson)
+            .Where(result => !result.IsProvisional)
+            .ToDictionary(result => (result.CandidateId, result.Fingerprint));
+        var results = candidates.ToDictionary(
+            candidate => candidate.Id,
+            candidate => finished.GetValueOrDefault((candidate.Id, recommender.CreateFingerprint(candidate)))
+                ?? recommender.Recommend(candidate));
+
+        var unjudged = candidates.Where(candidate => results[candidate.Id].IsProvisional).ToList();
+        if (unjudged.Count == 0 || !recommender.HasUsablePreferences)
+        {
+            return [.. results.Values];
+        }
+
+        // The rules are ready at once, so show them while AI works.
+        job.SaveProgress(RecommendationResultSerializer.Serialize([.. results.Values]), DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var judgments = await advisor.JudgeAsync(profile, unjudged, cancellationToken);
+        foreach (var candidate in unjudged)
+        {
+            results[candidate.Id] = recommender.Recommend(candidate, judgments.GetValueOrDefault(candidate.Id));
+        }
+
+        return [.. results.Values];
     }
 }

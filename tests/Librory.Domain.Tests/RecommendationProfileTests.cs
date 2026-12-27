@@ -159,8 +159,8 @@ public class RecommendationProfileTests
             ProfileVisibility = ProfileVisibility.Family,
             UseInFamilyRecommendationsSpecified = true,
             UseInFamilyRecommendations = true,
-            UsePrivateNotesInFamilyRecommendationsSpecified = true,
-            UsePrivateNotesInFamilyRecommendations = true,
+            SendPrivateNotesToAiSpecified = true,
+            SendPrivateNotesToAi = true,
         });
 
         Assert.Equal(["Author A"], profile.ExcludedAuthors);
@@ -169,7 +169,7 @@ public class RecommendationProfileTests
         Assert.Equal("Prefers thoughtful stories.", profile.PreferenceNotes);
         Assert.Equal(ProfileVisibility.Family, profile.ProfileVisibility);
         Assert.True(profile.UseInFamilyRecommendations);
-        Assert.True(profile.UsePrivateNotesInFamilyRecommendations);
+        Assert.True(profile.SendPrivateNotesToAi);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public class RecommendationProfileTests
         var member = Family.Create("The Yans").AddMember("Alice");
         var profile = RecommendationProfile.Create(member);
 
-        Assert.False(profile.UsePrivateNotesInFamilyRecommendations);
+        Assert.False(profile.SendPrivateNotesToAi);
     }
 
     [Fact]

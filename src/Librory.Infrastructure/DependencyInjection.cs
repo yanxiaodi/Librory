@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<BookRecognitionJobProcessor>();
         services.AddScoped<IScanRecommendationService, ScanRecommendationService>();
         services.AddScoped<RecommendationJobProcessor>();
+        services.AddSingleton<IBookRecommendationAdvisor, AgentBookRecommendationAdvisor>();
         services.AddOptions<GoogleBooksOptions>()
             .BindConfiguration(GoogleBooksOptions.SectionName);
         services.AddHttpClient<IBookMetadataSearchService, GoogleBooksMetadataSearchService>(client =>
