@@ -95,6 +95,7 @@ reasons without both languages are ignored.
   with it. Check this again for each reader, because the whole family can open a scan.
 - Send AI the book data and the preferences, but no member or family names and no ids.
 - Send private notes to AI only when the profile owner has turned on `UsePrivateNotesInFamilyRecommendations`.
+  Choices made before the setting mentioned AI do not count. A migration clears them, and the owner must opt in again.
 - AI is told not to quote private notes, but that is not a guarantee. When notes were sent, only the profile owner sees the
   AI reason. Others see the coded reasons, or a generic one.
 
