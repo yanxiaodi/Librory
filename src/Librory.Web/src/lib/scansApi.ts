@@ -1,4 +1,5 @@
 import { ApiRequestError } from './apiError'
+import type { DuplicateResolution } from './apiEnums'
 import type { BookMetadataCandidateResponse } from './bookRecognitionApi'
 
 export type PurchaseStatus = 0 | 1
@@ -52,27 +53,31 @@ export interface CreateScanCandidateRequest {
   metadataMatches?: BookMetadataCandidateResponse[]
 }
 
-export type DuplicateResolution = 0 | 1 | 2 | 3
-
-export type ConfirmScanPurchaseRequest = {
-  purchaseRequestId: string
+/** What a purchase needs, whichever screen the book was bought from. */
+export type ConfirmPurchaseRequest = {
   ownerMemberId: string
-  selectedMetadata?: BookMetadataCandidateResponse
   duplicateResolution?: DuplicateResolution
   duplicateStatus?: 0 | 1 | 2
   existingBookEditionId?: string
   existingBookWorkId?: string
-  manualTitle?: string
-  manualAuthor?: string
-  isbn?: string
-  format?: string
-  publicationYear?: number
   condition?: string
   purchaseStore?: string
   purchasePrice?: number
   shelfLocation?: string
   purchasedAt?: string
   intakeNotes?: string
+}
+
+export type ConfirmScanPurchaseRequest = ConfirmPurchaseRequest & {
+  purchaseRequestId: string
+  selectedMetadata?: BookMetadataCandidateResponse
+  manualTitle?: string
+  manualAuthor?: string
+  isbn?: string
+  format?: string
+  publicationYear?: number
+  /** The wishlist item that this purchase fulfils. It is removed with the purchase. */
+  wishlistItemId?: string
 }
 
 export type ScanPurchaseResponse = {
@@ -111,10 +116,10 @@ export type DuplicateConfirmationResponse = {
   matches: Array<{ bookCopyId: string; bookEditionId: string; bookWorkId: string; title: string; isbn: string | null; format: string | null; publicationYear: number | null }>
 }
 
-export class ScanPurchaseError extends ApiRequestError {
+export class PurchaseError extends ApiRequestError {
   constructor(status: number, detail: string | undefined, public readonly duplicate?: DuplicateConfirmationResponse) {
-    super(`Scan candidate purchase failed (${status}).`, status, detail)
-    this.name = 'ScanPurchaseError'
+    super(`Purchase failed (${status}).`, status, detail)
+    this.name = 'PurchaseError'
   }
 }
 
@@ -243,8 +248,12 @@ export async function purchaseScanCandidate(
     body: JSON.stringify(input),
   })
 
-  if (response.ok) return response.json() as Promise<ScanPurchaseResponse>
+  if (!response.ok) throw await toPurchaseError(response)
+  return response.json() as Promise<ScanPurchaseResponse>
+}
 
+/** Reads why a purchase failed, including the copies that may be duplicates. */
+export async function toPurchaseError(response: Response): Promise<PurchaseError> {
   let duplicate: DuplicateConfirmationResponse | undefined
   let detail: string | undefined
   try {
@@ -254,5 +263,5 @@ export async function purchaseScanCandidate(
   } catch {
     // Keep the status-based fallback.
   }
-  throw new ScanPurchaseError(response.status, detail, duplicate)
+  return new PurchaseError(response.status, detail, duplicate)
 }

@@ -55,6 +55,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IBookMetadataImportService, BookMetadataImportService>();
         services.AddScoped<IScanPurchaseService, ScanPurchaseService>();
+        services.AddScoped<IWishlistPurchaseService, WishlistPurchaseService>();
         services.AddHostedService<ScanCleanupHostedService>();
         services.AddHostedService<BookRecognitionJobProcessorHostedService>();
         services.AddHostedService<RecommendationJobHostedService>();

@@ -1,10 +1,11 @@
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { BookOpen, ScanSearch, LibraryBig, Settings2 } from 'lucide-react'
+import { BookOpen, Heart, ScanSearch, LibraryBig, Settings2 } from 'lucide-react'
 import { HomePage } from '@/pages/HomePage'
 import { LandingPage } from '@/pages/LandingPage'
 import LoginPage from '@/pages/LoginPage'
 import { ScansPage } from '@/pages/ScansPage'
 import { LibraryPage } from '@/pages/LibraryPage'
+import { WishlistPage } from '@/pages/WishlistPage'
 import { BookDetailPage } from '@/pages/BookDetailPage'
 import SettingsPage from '@/pages/SettingsPage'
 import InvitationPage from '@/pages/InvitationPage'
@@ -16,6 +17,7 @@ import { PublicOnlyGate } from '@/auth/PublicOnlyGate'
 const navigationItems = [
   { to: '/app/home', label: 'home', icon: BookOpen },
   { to: '/app/scans', label: 'scans', icon: ScanSearch },
+  { to: '/app/wishlist', label: 'wishlist', icon: Heart },
   { to: '/app/library', label: 'library', icon: LibraryBig },
   { to: '/app/settings', label: 'settings', icon: Settings2 },
 ] as const
@@ -23,6 +25,7 @@ const navigationItems = [
 const pageTitles = {
   '/app/home': 'homeTitle',
   '/app/scans': 'scans',
+  '/app/wishlist': 'wishlist',
   '/app/library': 'library',
   '/app/settings': 'settings',
 } as const
@@ -58,14 +61,14 @@ function AuthenticatedShell() {
           aria-label={t.navigation.label}
           className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--page-bg)] px-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2"
         >
-          <div className="grid grid-cols-4">
+          <div className="grid grid-cols-5">
             {navigationItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center gap-1.5 px-2 py-2 text-[11px] font-medium transition',
+                    'flex flex-col items-center gap-1.5 px-1 py-2 text-[11px] font-medium transition',
                     isActive ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]',
                   )
                 }
@@ -114,6 +117,7 @@ export default function App() {
         <Route index element={<Navigate to="home" replace />} />
         <Route path="home" element={<HomePage />} />
         <Route path="scans" element={<ScansPage />} />
+        <Route path="wishlist" element={<WishlistPage />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="library/:bookCopyId" element={<BookDetailPage />} />
         <Route path="settings" element={<SettingsPage />} />

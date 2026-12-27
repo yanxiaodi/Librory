@@ -12,6 +12,12 @@ export type ProfileVisibility = (typeof ProfileVisibility)[keyof typeof ProfileV
 export const FamilyInvitationStatus = { Pending: 0, Accepted: 1, Expired: 2, Revoked: 3, Superseded: 4 } as const
 export type FamilyInvitationStatus = (typeof FamilyInvitationStatus)[keyof typeof FamilyInvitationStatus]
 
+export const DuplicateResolution = { NotSpecified: 0, ExistingEdition: 1, SameWorkNewEdition: 2, NewWork: 3 } as const
+export type DuplicateResolution = (typeof DuplicateResolution)[keyof typeof DuplicateResolution]
+
+export const BookCopyDuplicateStatus = { Unchecked: 0, ConfirmedUnique: 1, ConfirmedDuplicate: 2 } as const
+export type BookCopyDuplicateStatus = (typeof BookCopyDuplicateStatus)[keyof typeof BookCopyDuplicateStatus]
+
 export const RecommendationStatus = { NotStarted: 0, Running: 1, Ready: 2, Failed: 3, NoPreferences: 4, ProfileNotAllowed: 5 } as const
 export type RecommendationStatus = (typeof RecommendationStatus)[keyof typeof RecommendationStatus]
 

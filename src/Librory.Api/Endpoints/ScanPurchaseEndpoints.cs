@@ -2,8 +2,6 @@ using Librory.Api.Contracts;
 using Librory.Api.Validation;
 using Librory.Application.Families;
 using Librory.Application.Intake;
-using Librory.Application.Metadata;
-using Librory.Domain.Models;
 
 namespace Librory.Api.Endpoints;
 
@@ -13,12 +11,6 @@ internal static class ScanPurchaseEndpoints
     private const int MaxManualAuthorLength = 300;
     private const int MaxIsbnLength = 32;
     private const int MaxFormatLength = 64;
-    private const int MaxConditionLength = 200;
-    private const int MaxPurchaseStoreLength = 200;
-    private const int MaxShelfLocationLength = 200;
-    private const int MaxIntakeNotesLength = 4000;
-    private static readonly TimeSpan MinimumPurchaseAge = TimeSpan.FromDays(365 * 200);
-    private static readonly TimeSpan MaximumFuturePurchaseSkew = TimeSpan.FromMinutes(5);
 
     public static IEndpointRouteBuilder MapScanPurchaseEndpoints(this IEndpointRouteBuilder app)
     {
@@ -85,7 +77,7 @@ internal static class ScanPurchaseEndpoints
             return Results.Unauthorized();
         }
 
-        try
+        return await PurchaseEndpointResults.HandleAsync(async () =>
         {
             var result = await purchaseService.PurchaseAsync(
                 new ScanPurchaseRequest(
@@ -93,7 +85,7 @@ internal static class ScanPurchaseEndpoints
                     candidateId,
                     request.PurchaseRequestId,
                     request.OwnerMemberId,
-                    request.SelectedMetadata is null ? null : ToMetadataCandidate(request.SelectedMetadata),
+                    request.SelectedMetadata?.ToCandidate(),
                     request.DuplicateResolution,
                     request.DuplicateStatus,
                     request.ExistingBookEditionId,
@@ -108,7 +100,8 @@ internal static class ScanPurchaseEndpoints
                     request.PurchasePrice,
                     request.ShelfLocation,
                     request.PurchasedAt,
-                    request.IntakeNotes),
+                    request.IntakeNotes,
+                    request.WishlistItemId),
                 cancellationToken);
 
             var response = new ScanPurchaseResponse(
@@ -123,120 +116,28 @@ internal static class ScanPurchaseEndpoints
                 "GetBookCopy",
                 new { bookCopyId = result.Copy.Id },
                 response);
-        }
-        catch (DuplicateConfirmationRequiredException exception)
-        {
-            return Results.Conflict(new DuplicateConfirmationResponse(
-                exception.Message,
-                exception.DuplicateDetection.FollowUpHint,
-                exception.DuplicateDetection.Matches
-                    .Select(match => new DuplicateMatchResponse(
-                        match.BookCopyId,
-                        match.BookEditionId,
-                        match.BookWorkId,
-                        match.Title,
-                        match.Isbn,
-                        match.Format,
-                        match.PublicationYear))
-                    .ToList()));
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Results.Unauthorized();
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound();
-        }
-        catch (ArgumentException exception)
-        {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
-            {
-                [exception.ParamName ?? "request"] = [exception.Message],
-            });
-        }
-        catch (InvalidOperationException exception)
-        {
-            return Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-        catch (ScanPurchaseRetryableException exception)
-        {
-            return Results.Problem(
-                detail: exception.Message,
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                extensions: new Dictionary<string, object?>
-                {
-                    ["retryable"] = true,
-                });
-        }
-    }
-
-    private static BookMetadataCandidate ToMetadataCandidate(BookMetadataImportCandidateRequest request)
-    {
-        return new BookMetadataCandidate(
-            request.Source.Trim(),
-            request.SourceId.Trim(),
-            request.Title.Trim(),
-            TrimToNull(request.Subtitle),
-            (request.Authors ?? []).Select(author => author.Trim()).ToArray(),
-            TrimToNull(request.Publisher),
-            TrimToNull(request.PublishedDate),
-            TrimToNull(request.Language),
-            TrimToNull(request.Description),
-            TrimToNull(request.Isbn10),
-            TrimToNull(request.Isbn13),
-            TrimToNull(request.ThumbnailUrl),
-            TrimToNull(request.InfoUrl));
-    }
-
-    private static string? TrimToNull(string? value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        });
     }
 
     private static Dictionary<string, string[]> ValidatePurchaseFields(ConfirmScanPurchaseRequest request)
     {
-        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
-        AddMaxLength(errors, "manualTitle", request.ManualTitle, MaxManualTitleLength);
-        AddMaxLength(errors, "manualAuthor", request.ManualAuthor, MaxManualAuthorLength);
-        AddMaxLength(errors, "isbn", request.Isbn, MaxIsbnLength);
-        AddMaxLength(errors, "format", request.Format, MaxFormatLength);
-        AddMaxLength(errors, "condition", request.Condition, MaxConditionLength);
-        AddMaxLength(errors, "purchaseStore", request.PurchaseStore, MaxPurchaseStoreLength);
-        AddMaxLength(errors, "shelfLocation", request.ShelfLocation, MaxShelfLocationLength);
-        AddMaxLength(errors, "intakeNotes", request.IntakeNotes, MaxIntakeNotesLength);
+        var errors = PurchaseValidation.ValidateCopyFields(
+            request.Condition,
+            request.PurchaseStore,
+            request.PurchasePrice,
+            request.ShelfLocation,
+            request.PurchasedAt,
+            request.IntakeNotes);
+        PurchaseValidation.AddMaxLength(errors, "manualTitle", request.ManualTitle, MaxManualTitleLength);
+        PurchaseValidation.AddMaxLength(errors, "manualAuthor", request.ManualAuthor, MaxManualAuthorLength);
+        PurchaseValidation.AddMaxLength(errors, "isbn", request.Isbn, MaxIsbnLength);
+        PurchaseValidation.AddMaxLength(errors, "format", request.Format, MaxFormatLength);
 
         if (request.PublicationYear is < 1000 or > 9999)
         {
             errors["publicationYear"] = ["Publication year must be between 1000 and 9999."];
         }
 
-        if (request.PurchasePrice is < 0m or > 9999999999999999.99m
-            || request.PurchasePrice.HasValue && request.PurchasePrice.Value != decimal.Round(request.PurchasePrice.Value, 2))
-        {
-            errors["purchasePrice"] = ["Purchase price must be non-negative and have at most two decimal places."];
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        if (request.PurchasedAt is { } purchasedAt
-            && (purchasedAt < now.Subtract(MinimumPurchaseAge)
-                || purchasedAt > now.Add(MaximumFuturePurchaseSkew)))
-        {
-            errors["purchasedAt"] = ["Purchase time must be within the last 200 years and not more than five minutes in the future."];
-        }
-
         return errors;
-    }
-
-    private static void AddMaxLength(
-        IDictionary<string, string[]> errors,
-        string key,
-        string? value,
-        int maxLength)
-    {
-        if (value is not null && value.Trim().Length > maxLength)
-        {
-            errors[key] = [$"Value must be {maxLength} characters or fewer."];
-        }
     }
 }

@@ -15,6 +15,7 @@ internal sealed class WishlistItemConfiguration : IEntityTypeConfiguration<Wishl
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Title).HasMaxLength(300).IsRequired();
         builder.Property(x => x.Author).HasMaxLength(300);
+        builder.Property(x => x.MetadataJson).HasColumnType("jsonb");
 
         builder.HasOne(x => x.Family)
             .WithMany(x => x.WishlistItems)

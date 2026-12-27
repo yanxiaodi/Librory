@@ -16,7 +16,8 @@ The project is in active development and has no release yet.
 | Shelf photo capture, AI book recognition, candidate correction | Working in API and web |
 | Scan-to-purchase flow with duplicate warnings | Working in API and web |
 | Recommendation profiles per family member | Working in API and web |
-| Wishlist, manual book intake | API only, no web screens yet |
+| Family wishlist, from adding a book to buying it | Working in API and web |
+| Manual book intake | API only, no web screens yet |
 | Family library list, search and book details | Working in API and web |
 | Personalized recommendations | Scores and reasons from saved preferences work in API and web; AI is not implemented |
 | English and Chinese UI | Working in API and web |

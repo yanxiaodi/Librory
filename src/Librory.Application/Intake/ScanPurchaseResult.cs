@@ -20,9 +20,9 @@ public sealed class DuplicateConfirmationRequiredException : InvalidOperationExc
     public DuplicateDetectionResult DuplicateDetection { get; }
 }
 
-public sealed class ScanPurchaseRetryableException : Exception
+public sealed class PurchaseRetryableException : Exception
 {
-    public ScanPurchaseRetryableException(string message, Exception innerException)
+    public PurchaseRetryableException(string message, Exception innerException)
         : base(message, innerException)
     {
     }

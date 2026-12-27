@@ -8,11 +8,17 @@ public static class WishlistItemDtoFactory
     {
         ArgumentNullException.ThrowIfNull(wishlistItem);
 
+        var metadata = WishlistMetadata.Read(wishlistItem);
+
         return new WishlistItemDto(
             wishlistItem.Id,
             wishlistItem.BookWorkId,
             wishlistItem.BookEditionId,
             wishlistItem.Title,
-            wishlistItem.Author);
+            wishlistItem.Author,
+            BookEdition.NormalizeCoverImageUrl(metadata?.ThumbnailUrl),
+            metadata?.Isbn13 ?? metadata?.Isbn10,
+            metadata?.GetPublicationYear(),
+            wishlistItem.CreatedAt);
     }
 }

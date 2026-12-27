@@ -5,7 +5,6 @@
 | Story | Title | Status | Code evidence | What is still missing |
 | --- | --- | --- | --- | --- |
 | 21 | Personalized Scan Recommendations | In progress | Slice 1 scores scanned books from saved preferences, with reasons in English and Chinese | Slice 2 (AI) is not started. Genre matches are limited by the broad Google Books categories |
-| 07 | Wishlist | API done | Wishlist domain, API, and tests are present | No wishlist screens in the web app |
 
 ## Already Implemented
 
@@ -30,6 +29,7 @@
 | 14 | Family Membership and Invitations | Done | Family management, invitations, and acceptance are present |
 | 19 | Scan-to-Purchase Flow | Done | JSONB metadata snapshots, provisional editions, atomic/idempotent purchase API, duplicate resolution, owner/purchaser tracking, continuation UI, and PostgreSQL-backed integration tests are present |
 | 08 | Bilingual UI | Done | English and Chinese text for every screen, a saved language per member, localized book details, and tests are present |
+| 07 | Wishlist | Done | Wishlist page, adding from search and scans, scan matches, removal, purchase into the library, and tests are present |
 | 20 | Family Library Browser | Done | Library list, search, owner filter, sorting, detail page, saved covers, home numbers, and tests are present |
 
 ## How To Use
