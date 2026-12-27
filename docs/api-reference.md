@@ -460,7 +460,9 @@ Behavior:
 - Accepts a single multipart file field named `photo`.
 - Stores the uploaded image temporarily.
 - Creates a job immediately and returns its id.
-- The job is intended to continue in the background until candidates are ready.
+- The job runs in the background until candidates are ready.
+- A job interrupted by a server restart starts again, at most 3 attempts in total. After a normal shutdown it is queued at once; after a crash it waits until its 3-minute lease expires. When no attempts are left, the job fails.
+- An attempt that takes longer than 2.5 minutes fails.
 
 Returns:
 

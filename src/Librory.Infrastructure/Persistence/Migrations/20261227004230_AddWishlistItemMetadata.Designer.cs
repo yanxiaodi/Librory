@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Librory.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(LibroryDbContext))]
-    [Migration("20261227002015_AddWishlistItemMetadata")]
+    [Migration("20261227004230_AddWishlistItemMetadata")]
     partial class AddWishlistItemMetadata
     {
         /// <inheritdoc />
@@ -122,6 +122,9 @@ namespace Librory.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -135,6 +138,13 @@ namespace Librory.Infrastructure.Persistence.Migrations
                     b.Property<string>("Language")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeaseId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ResultJson")
                         .HasColumnType("jsonb");
