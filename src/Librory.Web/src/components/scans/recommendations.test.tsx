@@ -71,6 +71,7 @@ function Page({ scan = session, initialCandidates = job.candidates }: { scan?: S
       job={job}
       candidates={candidates}
       onCandidatesChange={setCandidates}
+      scanSessionId={scan.scanSessionId}
       persistedCandidates={scan.candidates}
       recommendations={recommendations}
       recommendationMemberName={scan.targetMemberDisplayName}
@@ -153,6 +154,31 @@ describe('scan recommendations', () => {
     expect(screen.getByText('Weak match')).toBeVisible()
   })
 
+  it('keeps the result hidden after a failed search until metadata for the new title is saved', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    let searchFails = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (!url.startsWith('/api/book-metadata/search')) return new Response(JSON.stringify(ready), { status: 200 })
+      if (searchFails) throw new Error('offline')
+      return new Response(JSON.stringify({ candidates: [] }), { status: 200 })
+    }))
+    renderPage()
+    await screen.findByText('Strong match')
+
+    await user.type(screen.getAllByLabelText('Search text')[2], '!')
+    const search = screen.getAllByRole('button', { name: 'Re-search metadata' })[2]
+    await user.click(search)
+    expect(await screen.findByText('offline')).toBeVisible()
+    expect(screen.queryByText('Strong match')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Best match first' }))
+    expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['Unknown book', 'Strong book!', 'Weak book'])
+
+    searchFails = false
+    await user.click(screen.getAllByRole('button', { name: 'Re-search metadata' })[1])
+    expect(await screen.findByText('Strong match')).toBeVisible()
+  })
+
   it('hides the result when another metadata match is selected', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     stubResponses(ready)
@@ -174,6 +200,19 @@ describe('scan recommendations', () => {
 
     await user.selectOptions(screen.getByLabelText('Metadata match'), '0')
     expect(screen.getByText('Strong match')).toBeVisible()
+  })
+
+  it('ignores the result of a purchased book', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    stubResponses(ready)
+    const { rerender } = renderPage()
+    await screen.findByText('Strong match')
+
+    rerender(<Page scan={{ ...session, candidates: session.candidates.map(candidate => candidate.id === 'strong' ? { ...candidate, purchaseStatus: 1 } : candidate) }} />)
+    expect(screen.queryByText('Strong match')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Best match first' }))
+    expect(titles()).toEqual(['Unknown book', 'Strong book', 'Weak book'])
   })
 
   it('drops the result of a changed book when the refresh fails', async () => {

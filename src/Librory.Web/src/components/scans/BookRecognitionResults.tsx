@@ -80,6 +80,8 @@ export function BookRecognitionResults({
     Object.fromEntries(candidates.map(candidate => [candidate.candidateId, candidate.displayTitle])),
   )
   const [metadataSearchRequiredByCandidateId, setMetadataSearchRequiredByCandidateId] = React.useState<Record<string, boolean>>({})
+  // Set when the title is edited, and cleared only when metadata for the new title is saved. A failed search keeps it.
+  const [hasUnsavedTitleByCandidateId, setHasUnsavedTitleByCandidateId] = React.useState<Record<string, boolean>>({})
   const metadataSearchRequestIdByCandidateId = React.useRef<Record<string, number>>({})
   const [selectedMatchByCandidateId, setSelectedMatchByCandidateId] = React.useState<Record<string, number>>({})
   const [ownerByCandidateId, setOwnerByCandidateId] = React.useState<Record<string, string>>({})
@@ -145,14 +147,21 @@ export function BookRecognitionResults({
     onCandidatesChange?.(current => current.filter(candidate => candidate.candidateId !== candidateId))
   }
 
-  // Recommendations are calculated for the first metadata match.
-  const describesSelectedBook = (candidateId: string) =>
-    !metadataSearchRequiredByCandidateId[candidateId] && (selectedMatchByCandidateId[candidateId] ?? 0) === 0
+  const isPurchased = (candidateId: string) =>
+    purchaseStateByCandidateId[candidateId] === 'purchased'
+    || persistedCandidates.some(item => item.id === candidateId && item.purchaseStatus === 1)
+
+  const hasOtherMatchSelected = (candidateId: string) => (selectedMatchByCandidateId[candidateId] ?? 0) > 0
+
+  /** Returns the result only while it describes the book on screen. Results are calculated for the saved first match. */
+  const getRecommendation = (candidateId: string) =>
+    hasUnsavedTitleByCandidateId[candidateId] || hasOtherMatchSelected(candidateId) || isPurchased(candidateId)
+      ? undefined
+      : recommendations?.byCandidateId.get(candidateId)
 
   // Sorts once, so that books do not move while the person is editing or buying.
   const sortByBestMatch = () => {
-    const score = (candidateId: string) =>
-      (describesSelectedBook(candidateId) ? recommendations?.byCandidateId.get(candidateId)?.score : null) ?? UNSCORED_SORT_VALUE
+    const score = (candidateId: string) => getRecommendation(candidateId)?.score ?? UNSCORED_SORT_VALUE
     onCandidatesChange?.(current => [...current].sort((a, b) => score(b.candidateId) - score(a.candidateId)))
   }
 
@@ -161,6 +170,7 @@ export function BookRecognitionResults({
     metadataSearchRequestIdByCandidateId.current[candidateId] = (metadataSearchRequestIdByCandidateId.current[candidateId] ?? 0) + 1
     setSearchTextByCandidateId(current => ({ ...current, [candidateId]: value }))
     setMetadataSearchRequiredByCandidateId(current => ({ ...current, [candidateId]: true }))
+    setHasUnsavedTitleByCandidateId(current => ({ ...current, [candidateId]: true }))
     setPurchaseStateByCandidateId(current => ({ ...current, [candidateId]: 'idle' }))
     setSelectedMatchByCandidateId(current => ({ ...current, [candidateId]: 0 }))
     setDuplicateByCandidateId(current => ({ ...current, [candidateId]: undefined }))
@@ -206,6 +216,7 @@ export function BookRecognitionResults({
         candidate.candidateId === candidateId ? { ...candidate, displayTitle: title, metadataMatches: matches } : candidate,
       ))
       setSelectedMatchByCandidateId(current => ({ ...current, [candidateId]: 0 }))
+      setHasUnsavedTitleByCandidateId(current => ({ ...current, [candidateId]: false }))
       setMetadataSearchRequiredByCandidateId(current => ({ ...current, [candidateId]: false }))
       setPurchaseStateByCandidateId(current => ({ ...current, [candidateId]: 'idle' }))
     } catch (error) {
@@ -350,7 +361,7 @@ export function BookRecognitionResults({
               const purchaseState = purchaseStateByCandidateId[candidate.candidateId] ?? (persisted?.purchaseStatus === 1 ? 'purchased' : 'idle')
               const duplicate = duplicateByCandidateId[candidate.candidateId]
               const selectedMatch = candidate.metadataMatches[selectedMatchIndex] ?? candidate.metadataMatches[0]
-              const recommendation = recommendations?.byCandidateId.get(candidate.candidateId)
+              const recommendation = getRecommendation(candidate.candidateId)
               const metadataSearchRequired = metadataSearchRequiredByCandidateId[candidate.candidateId] === true
               const defaultTime = purchaseTimeByCandidateId[candidate.candidateId]
                 ?? (purchaseTimeDefaultByCandidateId.current[candidate.candidateId] ??= localDateTimeValue())
@@ -378,13 +389,10 @@ export function BookRecognitionResults({
                       {t.results.remove}
                     </Button>
                   </div>
-                  {recommendation && purchaseState !== 'purchased'
-                    ? describesSelectedBook(candidate.candidateId)
-                      ? <CandidateFit recommendation={recommendation} />
-                      : selectedMatchIndex > 0
-                        ? <p className="mt-2 text-sm text-[var(--text-secondary)]">{t.recommendations.otherMatch}</p>
-                        : null
-                    : null}
+                  {recommendation ? <CandidateFit recommendation={recommendation} /> : null}
+                  {recommendations?.byCandidateId.has(candidate.candidateId) && hasOtherMatchSelected(candidate.candidateId) && purchaseState !== 'purchased' ? (
+                    <p className="mt-2 text-sm text-[var(--text-secondary)]">{t.recommendations.otherMatch}</p>
+                  ) : null}
                   <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.results.evidence(candidate.evidenceText)}</p>
                   {persisted?.duplicateMessage || persisted?.isAlreadyOwned ? (
                     <div className="mt-2 rounded-[var(--radius-md)] border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3 text-sm text-[var(--text-secondary)]">
