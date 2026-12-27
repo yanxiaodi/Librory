@@ -178,19 +178,6 @@ internal static class WishlistEndpoints
             return Results.Unauthorized();
         }
 
-        var existingItem = family.WishlistItems.FirstOrDefault(item => item.IsSameBook(title, author));
-        if (existingItem is not null)
-        {
-            if (metadata is not null && existingItem.MetadataJson is null)
-            {
-                existingItem.SaveMetadata(title, author, WishlistMetadata.Serialize(metadata));
-                await db.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
-
-            return Results.Ok(WishlistItemDtoFactory.Create(existingItem));
-        }
-
         BookWork? bookWork = null;
         if (request.BookWorkId.HasValue)
         {
@@ -212,6 +199,35 @@ internal static class WishlistEndpoints
             {
                 return Results.NotFound();
             }
+        }
+
+        var sameItem = WishlistItem.FindSameBook(family.WishlistItems, title, author);
+        // Several items can fit when the author is missing. The book is listed, but it is unclear which one to complete.
+        var existingItem = sameItem
+            ?? family.WishlistItems.OrderByDescending(x => x.CreatedAt).FirstOrDefault(x => x.IsSameBook(title, author));
+        if (existingItem is not null)
+        {
+            if (sameItem is not null)
+            {
+                try
+                {
+                    sameItem.FillMissingDetails(author, bookWork, bookEdition);
+                }
+                catch (InvalidOperationException exception)
+                {
+                    return Results.Problem(detail: exception.Message, statusCode: StatusCodes.Status400BadRequest);
+                }
+
+                if (metadata is not null && sameItem.MetadataJson is null)
+                {
+                    sameItem.SaveMetadata(title, author, WishlistMetadata.Serialize(metadata));
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            return Results.Ok(WishlistItemDtoFactory.Create(existingItem));
         }
 
         var recordRequest = new WishlistItemRequest(
@@ -361,8 +377,6 @@ internal static class WishlistEndpoints
         var items = await db.WishlistItems
             .AsNoTracking()
             .Where(x => x.FamilyId == current.FamilyId)
-            .OrderByDescending(x => x.CreatedAt)
-            .ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
 
         var matches = new List<ScanWishlistMatchResponse>();
@@ -371,9 +385,9 @@ internal static class WishlistEndpoints
             var metadata = ScanCandidateMetadataSnapshotSerializer.Deserialize(candidate.MetadataMatchesJson)
                 ?.Matches.FirstOrDefault();
             // The first match is what the person buys unless they choose another one, so it decides which wish is met.
-            var item = items.FirstOrDefault(x => metadata is null
-                ? x.IsSameBook(candidate.DisplayTitle, candidate.Author)
-                : x.IsSameBook(metadata.Title, WishlistMetadata.JoinAuthors(metadata)));
+            var item = metadata is null
+                ? WishlistItem.FindSameBook(items, candidate.DisplayTitle, candidate.Author)
+                : WishlistItem.FindSameBook(items, metadata.Title, WishlistMetadata.JoinAuthors(metadata));
             if (item is not null)
             {
                 matches.Add(new ScanWishlistMatchResponse(candidate.Id, item.Id, item.Title));

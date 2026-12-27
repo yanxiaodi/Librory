@@ -135,13 +135,16 @@ public sealed class ScanPurchaseService : IScanPurchaseService
 
         if (request.WishlistItemId.HasValue)
         {
-            var boughtTitle = purchaseMetadata?.Title ?? candidate.DisplayTitle;
-            var boughtAuthor = purchaseMetadata is null ? candidate.Author : WishlistMetadata.JoinAuthors(purchaseMetadata);
+            // Compare with the book that was saved. A duplicate choice can replace the scanned title and author, and the
+            // scanned author only fills in for a saved book that has none.
+            var boughtAuthor = !string.IsNullOrWhiteSpace(edition.BookWork.CanonicalAuthor)
+                ? edition.BookWork.CanonicalAuthor
+                : purchaseMetadata is null ? candidate.Author : WishlistMetadata.JoinAuthors(purchaseMetadata);
             var wishlistItem = await db.WishlistItems.SingleOrDefaultAsync(
                 item => item.Id == request.WishlistItemId.Value && item.FamilyId == current.FamilyId,
                 cancellationToken);
             // The purchase is valid without the wish. Someone may have removed it, or the person bought another book.
-            if (wishlistItem?.IsSameBook(boughtTitle, boughtAuthor) == true)
+            if (wishlistItem?.IsSameBook(edition.BookWork.CanonicalTitle, boughtAuthor) == true)
             {
                 db.WishlistItems.Remove(wishlistItem);
             }

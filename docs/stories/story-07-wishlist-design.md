@@ -42,13 +42,14 @@ shared `BookWork` and `BookEdition` catalog until the family buys the book.
 ### Same book rule
 
 Two entries are the same book when their titles match, ignoring case, spaces, and punctuation, and their authors do not
-conflict. Authors do not conflict when one is missing or one contains the other, so "Frank Herbert" matches "Frank Herbert,
-Brian Herbert".
+conflict. Authors do not conflict when one is missing, or when all words of one appear in the other. "Dahl" matches "Roald
+Dahl", and "Frank Herbert" matches "Frank Herbert, Brian Herbert". When several entries fit, the one that names the author wins.
 
-- Adding a book that is already on the list returns the existing item. If that item has no metadata, the new metadata is
-  saved on it.
+- Adding a book that is already on the list returns the existing item. Details that the item
+  does not have yet, such as its author or metadata, are saved on it.
 - A scanned book is marked as "on your wishlist" when its first metadata match is the same book. The recognized title is
   compared only when there is no match, because the match is what gets bought.
+  Nothing is marked when several entries fit equally well.
 - Adding is serialized per family, so simultaneous requests for one book return the same item.
 
 ### Buying
@@ -57,7 +58,8 @@ There are two ways to buy, and both use the duplicate checks and the ownership r
 
 - From the wishlist page, with the owner and optional purchase details.
 - From a scan. When the scanned book is shown as on the wishlist, the web app sends that item's id with the purchase, and the
-  item is removed with it. The server removes it only when it is the same book as the one bought.
+  item is removed with it. The server removes it only when it is the same book as the edition that was
+  saved, which can differ from the scanned text after a duplicate choice.
 
 ## API Design
 

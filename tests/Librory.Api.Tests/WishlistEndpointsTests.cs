@@ -309,6 +309,99 @@ public sealed class WishlistEndpointsTests
     }
 
     [Theory]
+    [InlineData("Author A", null, DuplicateResolution.ExistingEdition)]
+    [InlineData("Author A", null, DuplicateResolution.SameWorkNewEdition)]
+    [InlineData("Author A", "Author B", DuplicateResolution.ExistingEdition)]
+    [InlineData(null, "Author A", DuplicateResolution.ExistingEdition)]
+    public async Task A_scan_purchase_of_an_owned_book_keeps_the_wish_for_another_author(
+        string? ownedAuthor,
+        string? scannedAuthor,
+        DuplicateResolution resolution)
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        var login = await LoginAsync(client, "Alice");
+        var owned = await AddAsync(client, new CreateWishlistItemRequest("Selected Poems", ownedAuthor));
+        await PurchaseAsync(client, owned, new ConfirmWishlistPurchaseRequest(login.MemberId));
+        var wish = await AddAsync(client, new CreateWishlistItemRequest("Selected Poems", "Author B"));
+        var session = await CreateSessionAsync(client, new CreateScanCandidateRequest("Selected Poems", "High"));
+        var path = $"/api/family/current/scan-sessions/{session.ScanSessionId}/candidates/{session.Candidates[0].Id}/purchase";
+        var request = new ConfirmScanPurchaseRequest(
+            Guid.NewGuid(),
+            login.MemberId,
+            ManualTitle: "Selected Poems",
+            ManualAuthor: scannedAuthor,
+            WishlistItemId: wish.WishlistItemId);
+        var conflict = await client.PostAsJsonAsync(path, request);
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        var match = Assert.Single((await conflict.Content.ReadFromJsonAsync<DuplicateConfirmationResponse>())!.Matches);
+        var isExistingEdition = resolution == DuplicateResolution.ExistingEdition;
+
+        var response = await client.PostAsJsonAsync(path, request with
+        {
+            DuplicateResolution = resolution,
+            DuplicateStatus = BookCopyDuplicateStatus.ConfirmedDuplicate,
+            ExistingBookEditionId = isExistingEdition ? match.BookEditionId : null,
+            ExistingBookWorkId = isExistingEdition ? null : match.BookWorkId,
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(["Author B"], (await ListAsync(client)).Items.Select(x => x.Author));
+    }
+
+    [Fact]
+    public async Task An_unclear_scan_match_is_not_shown_and_adding_completes_the_right_item()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        await LoginAsync(client, "Alice");
+        await AddAsync(client, new CreateWishlistItemRequest("Matilda", "Someone Else"));
+        var typed = await AddAsync(client, new CreateWishlistItemRequest("Matilda", "Dahl"));
+        var session = await CreateSessionAsync(client, new CreateScanCandidateRequest("Matilda", "High"));
+
+        Assert.Empty((await client.GetFromJsonAsync<ScanWishlistMatchResponse[]>(MatchesPath(session)))!);
+        await AddAsync(client, new CreateWishlistItemRequest("Matilda"), HttpStatusCode.OK);
+        var completed = await AddAsync(client, new CreateWishlistItemRequest(Metadata: Matilda), HttpStatusCode.OK);
+
+        Assert.Equal(typed.WishlistItemId, completed.WishlistItemId);
+        Assert.Equal("Roald Dahl", completed.Author);
+        Assert.Equal(["Roald Dahl", "Someone Else"], (await ListAsync(client)).Items.Select(x => x.Author));
+    }
+
+    [Fact]
+    public async Task Adding_a_listed_book_saves_a_missing_author_and_link_and_checks_the_link()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        await LoginAsync(client, "Alice");
+        await AddAsync(client, new CreateWishlistItemRequest("Matilda"));
+        var import = await client.PostAsJsonAsync("/api/book-metadata/import", new BookMetadataImportRequest(Matilda));
+        var editionId = (await import.Content.ReadFromJsonAsync<BookWorkResponse>())!.Editions[0].BookEditionId;
+
+        await AddAsync(client, new CreateWishlistItemRequest("Matilda", BookEditionId: Guid.NewGuid()), HttpStatusCode.NotFound);
+        var item = await AddAsync(
+            client,
+            new CreateWishlistItemRequest("Matilda", "Roald Dahl", BookEditionId: editionId),
+            HttpStatusCode.OK);
+
+        Assert.Equal("Roald Dahl", item.Author);
+        Assert.Equal(editionId, item.BookEditionId);
+    }
+
+    [Fact]
+    public async Task A_title_without_letters_can_be_added_and_bought()
+    {
+        await using var factory = await ApiFactory.CreateAsync();
+        using var client = CreateClient(factory);
+        var login = await LoginAsync(client, "Alice");
+        var item = await AddAsync(client, new CreateWishlistItemRequest("?!"));
+
+        var response = await PurchaseAsync(client, item, new ConfirmWishlistPurchaseRequest(login.MemberId));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Choosing_a_new_work_ignores_the_linked_book(bool linkEdition)
@@ -394,7 +487,7 @@ public sealed class WishlistEndpointsTests
     {
         var response = await client.PostAsJsonAsync(WishlistPath, request);
         Assert.True(response.StatusCode == expected, await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<WishlistItemDto>())!;
+        return response.IsSuccessStatusCode ? (await response.Content.ReadFromJsonAsync<WishlistItemDto>())! : null!;
     }
 
     private static async Task<WishlistPageResponse> ListAsync(HttpClient client) =>
