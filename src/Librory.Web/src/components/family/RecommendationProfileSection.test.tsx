@@ -254,7 +254,7 @@ describe('RecommendationProfileSection', () => {
     await waitForProfile(fetchMock)
     const notes = screen.getByLabelText(/preference notes/i)
     await user.type(notes, 'Keep this value.')
-    await user.click(screen.getByLabelText(/use private notes in family recommendations/i))
+    await user.click(screen.getByLabelText(/use private notes in recommendations/i))
     await user.click(screen.getByRole('button', { name: /save preferences/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/unable to save/i)

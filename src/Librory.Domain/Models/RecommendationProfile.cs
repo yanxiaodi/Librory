@@ -31,6 +31,9 @@ public sealed class RecommendationProfile
         || ExcludedStyles.Count > 0
         || PreferredBookLanguages.Count > 0;
 
+    /// <summary>The private notes, when their owner allows recommendations to use them.</summary>
+    public string? NotesForRecommendations => UsePrivateNotesInFamilyRecommendations ? PreferenceNotes : null;
+
     /// <summary>Whether a family member may get recommendations that are based on this profile.</summary>
     public bool CanBeUsedBy(Guid memberId) =>
         memberId == MemberId || IsSharedForRecommendations;

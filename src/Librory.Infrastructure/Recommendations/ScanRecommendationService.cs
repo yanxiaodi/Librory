@@ -7,8 +7,11 @@ using Npgsql;
 
 namespace Librory.Infrastructure.Recommendations;
 
-public sealed class ScanRecommendationService(LibroryDbContext db) : IScanRecommendationService
+public sealed class ScanRecommendationService(LibroryDbContext db, IBookRecommendationAdvisor advisor) : IScanRecommendationService
 {
+    /// <summary>How long to wait after AI failed before opening the scan asks it again.</summary>
+    public static readonly TimeSpan AiRetryDelay = TimeSpan.FromMinutes(10);
+
     public async Task<ScanRecommendationsDto?> StartAsync(
         Guid familyId,
         Guid memberId,
@@ -16,13 +19,21 @@ public sealed class ScanRecommendationService(LibroryDbContext db) : IScanRecomm
         CancellationToken cancellationToken)
     {
         var current = await GetAsync(familyId, memberId, scanSessionId, cancellationToken);
-        if (current is not { Status: ScanRecommendationStatus.NotStarted or ScanRecommendationStatus.Failed })
+        if (current is null)
         {
-            return current;
+            return null;
         }
 
         var now = DateTimeOffset.UtcNow;
         var job = await db.RecommendationJobs.SingleOrDefaultAsync(x => x.ScanSessionId == scanSessionId, cancellationToken);
+        var canAskAiAgain = current.Status == ScanRecommendationStatus.Ready
+            && current.Results.Any(result => result.IsProvisional)
+            && job?.UpdatedAt <= now - AiRetryDelay;
+        if (!canAskAiAgain && current.Status is not (ScanRecommendationStatus.NotStarted or ScanRecommendationStatus.Failed))
+        {
+            return current;
+        }
+
         if (job is null)
         {
             db.RecommendationJobs.Add(RecommendationJob.Create(scanSessionId, now));
@@ -37,7 +48,8 @@ public sealed class ScanRecommendationService(LibroryDbContext db) : IScanRecomm
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (
-            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            exception is DbUpdateConcurrencyException
+                or { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
         {
             // Another request started the job first, so this one can wait for the same result.
         }
@@ -68,7 +80,8 @@ public sealed class ScanRecommendationService(LibroryDbContext db) : IScanRecomm
             return new ScanRecommendationsDto(ScanRecommendationStatus.ProfileNotAllowed, []);
         }
 
-        if (profile is null || !profile.HasScorablePreferences)
+        var recommender = profile is null ? null : new CandidateRecommender(profile, advisor.Version);
+        if (profile is null || recommender is not { HasUsablePreferences: true })
         {
             return new ScanRecommendationsDto(ScanRecommendationStatus.NoPreferences, []);
         }
@@ -80,10 +93,17 @@ public sealed class ScanRecommendationService(LibroryDbContext db) : IScanRecomm
         // A saved result counts only while the book is still unbought and its data and the preferences are unchanged.
         var pending = session.Candidates
             .Where(candidate => candidate.PurchaseStatus == PurchaseStatus.Pending)
-            .ToDictionary(candidate => candidate.Id, candidate => CandidateRecommender.CreateFingerprint(profile, candidate));
+            .ToDictionary(candidate => candidate.Id, recommender.CreateFingerprint);
         var results = RecommendationResultSerializer.Deserialize(job?.ResultJson)
             .Where(result => pending.GetValueOrDefault(result.CandidateId) == result.Fingerprint)
             .ToList();
+        if (memberId != profile.MemberId && profile.NotesForRecommendations is not null)
+        {
+            // Only the owner may read the notes, and text that AI wrote from them can reveal what they say.
+            results = results
+                .Select(result => result with { Recommendation = result.Recommendation.WithoutExplanation() })
+                .ToList();
+        }
 
         var status = job switch
         {

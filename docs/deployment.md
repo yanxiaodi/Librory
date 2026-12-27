@@ -79,7 +79,11 @@ To enable it, provide:
 
 Required Azure resources:
 
-- One Azure OpenAI resource with a vision-capable chat model deployed (used for structured candidate extraction)
+- One Azure OpenAI resource with a vision-capable chat model deployed. It must support structured output. The same
+  deployment also judges how well scanned books suit a member.
+
+Recommendations send the model book data and the member's reading preferences, without names. Private notes are sent only
+when their owner allows it. Without these settings, recommendations use rules only.
 
 For local development, put the same keys in user secrets instead of checking real values into `appsettings.json`. If these
 values are left empty, the API still starts; recognition jobs simply return zero candidates and the API logs a warning.

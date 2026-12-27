@@ -8,6 +8,8 @@ export type CandidateRecommendation = {
   strength: RecommendationStrength | null
   ageFit: number
   reasons: Array<{ code: RecommendationReasonCode; value: string | null }>
+  /** One sentence that AI wrote, or null when there is none or the reader may not see it. */
+  explanation: { english: string; chinese: string } | null
 }
 
 export type ScanRecommendationsResponse = {

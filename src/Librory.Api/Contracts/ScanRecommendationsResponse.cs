@@ -21,7 +21,10 @@ public sealed record ScanRecommendationsResponse(
                     result.Recommendation.AgeFit,
                     result.Recommendation.Reasons
                         .Select(reason => new RecommendationReasonResponse(reason.Code, reason.Value))
-                        .ToList()))
+                        .ToList(),
+                    result.Recommendation.Explanation is { } explanation
+                        ? new RecommendationExplanationResponse(explanation.English, explanation.Chinese)
+                        : null))
                 .ToList());
     }
 }
@@ -31,6 +34,10 @@ public sealed record CandidateRecommendationResponse(
     decimal? Score,
     RecommendationStrength? Strength,
     AgeFit AgeFit,
-    IReadOnlyList<RecommendationReasonResponse> Reasons);
+    IReadOnlyList<RecommendationReasonResponse> Reasons,
+    RecommendationExplanationResponse? Explanation);
+
+/// <summary>One sentence that AI wrote, in both interface languages.</summary>
+public sealed record RecommendationExplanationResponse(string English, string Chinese);
 
 public sealed record RecommendationReasonResponse(RecommendationReasonCode Code, string? Value);

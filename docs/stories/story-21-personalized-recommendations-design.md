@@ -57,37 +57,52 @@ Every book starts at 0.5. From 0.7 it is "strong", from 0.4 "possible", and belo
 - Owning the book does not change the score. The duplicate warning stays separate.
 
 Genres, styles, and the intended reader come from the categories of the candidate's first metadata match. Google Books
-often returns only a broad category such as "Juvenile Fiction", so many books have no genre signal until slice 2. Only
+often returns only a broad category such as "Juvenile Fiction", so many books have no genre signal without AI. Only
 children's and young adult categories say anything about age, and an older reader is never a mismatch for a young adult
 book. Members type genres and styles freely, so the rules accept common English and Chinese names.
 
 ### Languages
 
 Each reason is stored as a code and, where needed, a value such as the genre or author. The web app turns it into
-English or Chinese text, so one saved result works for every reader. Slice 2 must decide how AI-written reasons support
-both languages.
+English or Chinese text, so one saved result works for every reader.
 
 If the target member has no usable preferences, return no score and show a prompt to set them up.
 
 ### AI
 
-Reuse the Microsoft Agent Framework and Azure OpenAI setup from Story 18, with structured output. Send book metadata and
-the preferences needed for the task, without member or family names. Treat metadata text as data, not as instructions.
-Check every returned candidate id and score before saving.
+AI uses the Microsoft Agent Framework and Azure OpenAI setup from Story 18, with structured output. For each book it
+returns:
+
+- the member's own genre and style preferences that describe the book, which fills the gaps in Google Books categories
+- the youngest and oldest suitable reader
+- how well the book fits, from 0 to 1
+- one short reason in both English and Chinese, so one saved result works for every reader
+
+The rules then score the book with the added genres, styles, and ages. The final score is the average of the rules and the
+AI fit, or the AI fit alone when no rule applies. An exclusion still caps the result at "weak" and hides the AI reason. An
+age mismatch keeps the result below "strong".
+
+The rules are saved first and shown while AI works. If AI fails, times out, or leaves out a book, the rules stay and the
+result is marked provisional. Opening the scan again asks AI once more, but not within 10 minutes. Finished results are
+reused, so correcting one book does not ask AI about the others.
+
+Metadata text is data, not instructions. Unknown book ids, unknown genres, impossible ages, scores outside 0 to 1, and
+reasons without both languages are ignored.
 
 ### Privacy
 
 - Use another member's profile only under the access rules from Story 16. When a profile is not allowed, do not score
   with it. Check this again for each reader, because the whole family can open a scan.
+- Send AI the book data and the preferences, but no member or family names and no ids.
 - Send private notes to AI only when the profile owner has turned on `UsePrivateNotesInFamilyRecommendations`.
-- Reasons must not quote or reveal private notes. If notes influenced a result shown to someone else, use a generic
-  reason.
+- AI is told not to quote private notes, but that is not a guarantee. When notes were sent, only the profile owner sees the
+  AI reason. Others see the coded reasons, or a generic one.
 
 ### Stale results
 
 Save a fingerprint with each result: a hash of the rules version and of all preferences and book data that the rules read.
-Return a result only when its fingerprint still matches and the book is still in the scan and not purchased. Slice 2 adds
-the note-consent state and the model and prompt version to the fingerprint.
+Return a result only when its fingerprint still matches and the book is still in the scan and not purchased. With AI, the
+fingerprint also covers the title and description, the notes that AI may use, and the model and prompt version.
 
 ## API Design
 
@@ -128,5 +143,5 @@ Add coverage for:
 
 ## Story Boundary
 
-Slice 1 is done when a scan shows saved, explained recommendations without AI settings. The story is done when slice 2
-adds AI reasoning with the privacy and fallback behavior above.
+Slice 1 shows saved, explained recommendations without AI settings. Slice 2 adds AI reasoning with the privacy and
+fallback behavior above.

@@ -7,7 +7,12 @@ public sealed record ScanRecommendationsDto(
     IReadOnlyList<CandidateRecommendation> Results);
 
 /// <summary>A saved result. The fingerprint identifies the preferences and book data that it was calculated from.</summary>
-public sealed record CandidateRecommendation(Guid CandidateId, string Fingerprint, BookRecommendation Recommendation);
+/// <param name="IsProvisional">Whether AI is configured but has not judged the book, for example because it failed.</param>
+public sealed record CandidateRecommendation(
+    Guid CandidateId,
+    string Fingerprint,
+    BookRecommendation Recommendation,
+    bool IsProvisional = false);
 
 public enum ScanRecommendationStatus
 {

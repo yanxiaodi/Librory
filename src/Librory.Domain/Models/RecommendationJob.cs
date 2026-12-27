@@ -7,7 +7,7 @@ namespace Librory.Domain.Models;
 public sealed class RecommendationJob
 {
     public const int MaxAttempts = 3;
-    public static readonly TimeSpan LeaseDuration = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
 
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid ScanSessionId { get; private set; }
@@ -75,18 +75,43 @@ public sealed class RecommendationJob
         return true;
     }
 
+    /// <summary>Returns an interrupted job to the queue, so the next attempt does not wait for the lease to expire.</summary>
+    public void ReturnToQueue(DateTimeOffset now)
+    {
+        EnsureRunning();
+
+        Status = RecommendationJobStatus.Queued;
+        UpdatedAt = now;
+        ReleaseLease();
+    }
+
+    /// <summary>Saves results that can already be shown while the attempt goes on.</summary>
+    public void SaveProgress(string resultJson, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resultJson);
+        EnsureRunning();
+
+        ResultJson = resultJson;
+        UpdatedAt = now;
+    }
+
     public void Complete(string resultJson, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resultJson);
-        if (Status != RecommendationJobStatus.Running)
-        {
-            throw new InvalidOperationException("Only a running recommendation job can be completed.");
-        }
+        EnsureRunning();
 
         Status = RecommendationJobStatus.Succeeded;
         ResultJson = resultJson;
         UpdatedAt = now;
         ReleaseLease();
+    }
+
+    private void EnsureRunning()
+    {
+        if (Status != RecommendationJobStatus.Running)
+        {
+            throw new InvalidOperationException("The recommendation job is not running.");
+        }
     }
 
     private void ReleaseLease()

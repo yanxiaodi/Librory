@@ -4,17 +4,22 @@ using Librory.Api.Contracts;
 using Librory.Application.Recommendations;
 using Librory.Domain.Models;
 using Librory.Infrastructure.Persistence;
+using Librory.Infrastructure.Recognition;
 using Librory.Infrastructure.Recommendations;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace Librory.Api.Tests;
 
 public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
 {
+    private readonly FakeAi _ai = new();
     private ApiFactory _database = null!;
     private WebApplicationFactory<Program> _factory = null!;
 
@@ -24,7 +29,11 @@ public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
 
         // Tests run the processor themselves, so that they control when jobs run.
         _factory = _database.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.Remove(services.Single(service => service.ImplementationType == typeof(RecommendationJobHostedService)))));
+        {
+            services.Remove(services.Single(service => service.ImplementationType == typeof(RecommendationJobHostedService)));
+            services.RemoveAll<IBookVisionChatClientFactory>();
+            services.AddSingleton<IBookVisionChatClientFactory>(_ai);
+        }));
     }
 
     public async Task DisposeAsync()
@@ -188,20 +197,19 @@ public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
         await RunJobsAsync();
         Assert.Equal(ScanRecommendationStatus.Running, (await GetAsync(client, session)).Status);
 
-        await RunJobsAsync(DateTimeOffset.UtcNow + RecommendationJob.LeaseDuration);
+        await UpdateJobAsync(set => set.SetProperty(x => x.LeaseExpiresAt, DateTimeOffset.UtcNow));
+        await RunJobsAsync();
         Assert.Equal(ScanRecommendationStatus.Ready, (await GetAsync(client, session)).Status);
 
         // A second job is interrupted on every attempt.
         await SavePreferencesAsync(client, new { favoriteGenres = new[] { "Poetry" } });
         await StartAsync(client, session);
-        var time = DateTimeOffset.UtcNow;
-        for (var attempt = 0; attempt < RecommendationJob.MaxAttempts; attempt++)
+        for (var remaining = RecommendationJob.MaxAttempts; remaining > 0; remaining--)
         {
-            await InterruptAsync(time);
-            time += RecommendationJob.LeaseDuration;
+            await InterruptAsync(DateTimeOffset.UtcNow - (remaining * RecommendationJob.LeaseDuration));
         }
 
-        await RunJobsAsync(time);
+        await RunJobsAsync();
         Assert.Equal(ScanRecommendationStatus.Failed, (await GetAsync(client, session)).Status);
 
         // The person can try again.
@@ -221,20 +229,192 @@ public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LibroryDbContext>();
         var slowAttempt = await db.RecommendationJobs.SingleAsync();
-        slowAttempt.TryStartAttempt(DateTimeOffset.UtcNow);
+        slowAttempt.TryStartAttempt(DateTimeOffset.UtcNow - RecommendationJob.LeaseDuration);
         await db.SaveChangesAsync();
 
-        await InterruptAsync(DateTimeOffset.UtcNow + RecommendationJob.LeaseDuration);
+        await InterruptAsync();
 
         slowAttempt.Complete("[]", DateTimeOffset.UtcNow);
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync());
     }
 
-    private async Task RunJobsAsync(DateTimeOffset? now = null)
+    [Fact]
+    public async Task Ai_adds_genres_and_a_reason_that_book_data_lacks()
+    {
+        using var client = CreateClient();
+        await LoginAsync(client, "Mia");
+        await SavePreferencesAsync(client, new { favoriteGenres = new[] { "奇幻" }, excludedGenres = new[] { "Horror" }, preferenceNotes = "Secret" });
+        _ai.Answer = Books(
+            """{"id":1,"genres":["奇幻","Made up"],"fit":0.9,"reasonEnglish":"A girl with magic powers.","reasonChinese":"主角是一个有魔力的女孩。"}""",
+            """{"id":2,"genres":["Horror"],"fit":1,"reasonEnglish":"Great.","reasonChinese":"很好。"}""",
+            """{"id":3,"fit":null}""",
+            """{"id":99,"fit":1}""");
+        // The answers above use the order of the request, which follows the recognition rank.
+        var session = await CreateSessionAsync(
+            client,
+            Candidate("Matilda", null, "Fiction") with { RecognitionRank = 3 },
+            Candidate("Scary", null, "Fiction") with { RecognitionRank = 2 },
+            Candidate("Unknown") with { RecognitionRank = 1 });
+
+        await StartAsync(client, session);
+        await RunJobsAsync();
+
+        var response = await GetAsync(client, session);
+        Assert.Equal(ScanRecommendationStatus.Ready, response.Status);
+        var results = session.Candidates.OrderByDescending(candidate => candidate.RecognitionRank)
+            .Select(candidate => response.Results.Single(result => result.CandidateId == candidate.Id)).ToList();
+        Assert.Equal((0.825m, RecommendationStrength.Strong), (results[0].Score, results[0].Strength));
+        Assert.Equal(new RecommendationReasonResponse(RecommendationReasonCode.FavoriteGenre, "Fantasy"), Assert.Single(results[0].Reasons));
+        Assert.Equal(new RecommendationExplanationResponse("A girl with magic powers.", "主角是一个有魔力的女孩。"), results[0].Explanation);
+        Assert.Equal((RecommendationStrength.Weak, null), (results[1].Strength, results[1].Explanation));
+        Assert.Null(results[2].Score);
+
+        // Names never leave the server, and notes need the owner's consent.
+        var request = Assert.Single(_ai.Requests);
+        Assert.Contains("Matilda", request);
+        Assert.DoesNotContain("Mia", request);
+        Assert.DoesNotContain("Reading Family", request);
+        Assert.DoesNotContain("Secret", request);
+    }
+
+    [Fact]
+    public async Task Text_from_private_notes_is_shown_only_to_their_owner()
+    {
+        using var ownerClient = CreateClient();
+        using var otherClient = CreateClient();
+        await LoginAsync(otherClient, "Admin");
+        await LoginAsync(ownerClient, "Mia");
+        await SavePreferencesAsync(ownerClient, new { preferenceNotes = "Loves dragons", usePrivateNotesInFamilyRecommendations = true });
+        _ai.Answer = Books("""{"id":1,"fit":0.9,"reasonEnglish":"It has dragons.","reasonChinese":"书里有龙。"}""");
+        var session = await CreateSessionAsync(ownerClient, Candidate("Eragon"));
+        await StartAsync(ownerClient, session);
+        await RunJobsAsync();
+
+        Assert.Contains("Loves dragons", Assert.Single(_ai.Requests));
+        Assert.Equal("It has dragons.", Assert.Single((await GetAsync(ownerClient, session)).Results).Explanation?.English);
+        var other = Assert.Single((await GetAsync(otherClient, session)).Results);
+        Assert.Null(other.Explanation);
+        Assert.Equal(RecommendationReasonCode.OverallPreferences, Assert.Single(other.Reasons).Code);
+
+        // Withdrawing consent makes the result outdated at once, and notes alone no longer count.
+        await SavePreferencesAsync(ownerClient, new { usePrivateNotesInFamilyRecommendations = false });
+        Assert.Equal(ScanRecommendationStatus.NoPreferences, (await GetAsync(ownerClient, session)).Status);
+        await SavePreferencesAsync(ownerClient, new { favoriteGenres = new[] { "Fantasy" } });
+        Assert.Empty((await GetAsync(ownerClient, session)).Results);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData(null)]
+    public async Task Rules_are_used_when_ai_fails_and_ai_is_asked_again_later(string? answer)
+    {
+        using var client = CreateClient();
+        await LoginAsync(client, "Mia");
+        await SavePreferencesAsync(client, new { favoriteGenres = new[] { "Fantasy" } });
+        _ai.Handler = _ => answer is null ? throw new HttpRequestException("Unavailable") : Task.FromResult(answer);
+        var session = await CreateSessionAsync(client, Candidate("Matilda", null, "Fantasy"));
+        await StartAsync(client, session);
+        await RunJobsAsync();
+
+        var response = await GetAsync(client, session);
+        Assert.Equal(ScanRecommendationStatus.Ready, response.Status);
+        Assert.Equal(0.75m, Assert.Single(response.Results).Score);
+
+        // Opening the scan again soon does not repeat the request.
+        Assert.Equal(ScanRecommendationStatus.Ready, (await StartAsync(client, session)).Status);
+
+        _ai.Answer = Books("""{"id":1,"fit":1}""");
+        await UpdateJobAsync(set => set.SetProperty(x => x.UpdatedAt, DateTimeOffset.UtcNow - ScanRecommendationService.AiRetryDelay));
+        var retry = await StartAsync(client, session);
+        Assert.Equal((ScanRecommendationStatus.Running, 1), (retry.Status, retry.Results.Count));
+        await RunJobsAsync();
+        Assert.Equal(0.875m, Assert.Single((await GetAsync(client, session)).Results).Score);
+        Assert.Equal(ScanRecommendationStatus.Ready, (await StartAsync(client, session)).Status);
+    }
+
+    [Fact]
+    public async Task Correcting_one_book_asks_ai_only_about_that_book()
+    {
+        using var client = CreateClient();
+        await LoginAsync(client, "Mia");
+        await SavePreferencesAsync(client, new { favoriteGenres = new[] { "Fantasy" } });
+        _ai.Answer = Books("""{"id":1,"fit":0.9}""", """{"id":2,"fit":0.9}""");
+        var session = await CreateSessionAsync(client, Candidate("Matilda"), Candidate("Dune"));
+        await StartAsync(client, session);
+        await RunJobsAsync();
+
+        (await client.PutAsJsonAsync($"{Path(session)}/candidates/{session.Candidates[0].Id}", Candidate("Emma"))).EnsureSuccessStatusCode();
+        await StartAsync(client, session);
+        await RunJobsAsync();
+
+        Assert.Equal(2, _ai.Requests.Count);
+        Assert.Contains("Emma", _ai.Requests[1]);
+        Assert.DoesNotContain("Dune", _ai.Requests[1]);
+        Assert.Equal(ScanRecommendationStatus.Ready, (await GetAsync(client, session)).Status);
+    }
+
+    [Fact]
+    public async Task Changes_while_ai_works_are_not_covered_by_its_answer()
+    {
+        using var client = CreateClient();
+        await LoginAsync(client, "Mia");
+        await SavePreferencesAsync(client, new { favoriteGenres = new[] { "Fantasy" } });
+        var session = await CreateSessionAsync(client, Candidate("Matilda", null, "Fantasy"), Candidate("Dune"));
+        _ai.Handler = async _ =>
+        {
+            // The rules are already visible at this point.
+            var progress = await GetAsync(client, session);
+            Assert.Equal((ScanRecommendationStatus.Running, 2), (progress.Status, progress.Results.Count));
+
+            (await client.PutAsJsonAsync($"{Path(session)}/candidates/{session.Candidates[0].Id}", Candidate("Emma"))).EnsureSuccessStatusCode();
+            return Books("""{"id":1,"fit":0.9}""", """{"id":2,"fit":0.9}""");
+        };
+        await StartAsync(client, session);
+        await RunJobsAsync();
+
+        var response = await GetAsync(client, session);
+        Assert.Equal(ScanRecommendationStatus.NotStarted, response.Status);
+        Assert.Equal(session.Candidates[1].Id, Assert.Single(response.Results).CandidateId);
+    }
+
+    [Fact]
+    public async Task A_shutdown_during_an_ai_request_queues_the_job_again()
+    {
+        using var client = CreateClient();
+        await LoginAsync(client, "Mia");
+        await SavePreferencesAsync(client, new { favoriteGenres = new[] { "Fantasy" } });
+        var session = await CreateSessionAsync(client, Candidate("Matilda"));
+        await StartAsync(client, session);
+
+        using var shutdown = new CancellationTokenSource();
+        _ai.Handler = async token =>
+        {
+            await shutdown.CancelAsync();
+            token.ThrowIfCancellationRequested();
+            return Books();
+        };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunJobsAsync(shutdown.Token));
+
+        _ai.Answer = Books("""{"id":1,"fit":0.9}""");
+        await RunJobsAsync();
+        Assert.Equal(ScanRecommendationStatus.Ready, (await GetAsync(client, session)).Status);
+    }
+
+    private static string Books(params string[] books) => $$"""{"books":[{{string.Join(',', books)}}]}""";
+
+    private async Task RunJobsAsync(CancellationToken cancellationToken = default)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<RecommendationJobProcessor>()
-            .ProcessJobsAsync(now ?? DateTimeOffset.UtcNow, CancellationToken.None);
+            .ProcessJobsAsync(cancellationToken);
+    }
+
+    private async Task UpdateJobAsync(Action<UpdateSettersBuilder<RecommendationJob>> update)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<LibroryDbContext>().RecommendationJobs.ExecuteUpdateAsync(update);
     }
 
     /// <summary>Starts an attempt and leaves it unfinished, as when the API stops.</summary>
@@ -294,5 +474,37 @@ public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
     {
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Path(session)}/recommendations")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"{Path(session)}/recommendations", null)).StatusCode);
+    }
+
+    /// <summary>Behaves as an unconfigured service until a test sets an answer.</summary>
+    private sealed class FakeAi : IBookVisionChatClientFactory, IChatClient
+    {
+        public Func<CancellationToken, Task<string>>? Handler { get; set; }
+
+        public string Answer
+        {
+            set => Handler = _ => Task.FromResult(value);
+        }
+
+        public List<string> Requests { get; } = [];
+
+        public IChatClient? CreateChatClient() => Handler is null ? null : this;
+
+        public async Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(string.Concat(messages.Select(message => message.Text)));
+            return new ChatResponse(new ChatMessage(ChatRole.Assistant, await Handler!(cancellationToken)));
+        }
+
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
     }
 }

@@ -4,7 +4,6 @@
 
 | Story | Title | Status | Code evidence | What is still missing |
 | --- | --- | --- | --- | --- |
-| 21 | Personalized Scan Recommendations | In progress | Slice 1 scores scanned books from saved preferences, with reasons in English and Chinese | Slice 2 (AI) is not started. Genre matches are limited by the broad Google Books categories |
 
 ## Already Implemented
 
@@ -31,6 +30,7 @@
 | 08 | Bilingual UI | Done | English and Chinese text for every screen, a saved language per member, localized book details, and tests are present |
 | 07 | Wishlist | Done | Wishlist page, adding from search and scans, scan matches, removal, purchase into the library, and tests are present |
 | 20 | Family Library Browser | Done | Library list, search, owner filter, sorting, detail page, saved covers, home numbers, and tests are present |
+| 21 | Personalized Scan Recommendations | Done | `BookRecommendationRules`, `AgentBookRecommendationAdvisor`, the recommendation job, and tests are present |
 
 ## How To Use
 
@@ -38,4 +38,3 @@
 - Use the code evidence column to verify the status against the repository, not just the story docs.
 - If a story has code evidence but no delivery note, it is still treated as done here only when the code and tests are present.
 - Scan-to-intake is already possible as separate steps: create a scan session, correct or resolve candidates, and record a manual intake.
-- Recommendations use saved preferences only. AI recommendations are Story 21, slice 2.

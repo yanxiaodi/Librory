@@ -626,7 +626,8 @@ Returns the recommendation status and results. Poll it while `status` is `1`.
       "score": 0.75,
       "strength": 2,
       "ageFit": 0,
-      "reasons": [{ "code": 5, "value": "Fantasy" }]
+      "reasons": [{ "code": 5, "value": "Fantasy" }],
+      "explanation": { "english": "A girl with magic powers.", "chinese": "主角是一个有魔力的女孩。" }
     }
   ]
 }
@@ -639,7 +640,10 @@ Returns the recommendation status and results. Poll it while `status` is `1`.
 - `ageFit`: `0` unknown, `1` fits, `2` for younger readers, `3` for older readers.
 - `reasons` has up to two entries. `code`: `0` excluded author, `1` excluded genre, `2` excluded style, `3` for younger
   readers, `4` for older readers, `5` favorite genre, `6` favorite style, `7` favorite author, `8` preferred language,
-  `9` age fits. `value` is the matching author, genre, or style, and is `null` for the other codes.
+  `9` age fits, `10` based on all preferences. `value` is the matching author, genre, or style, and is `null` for the other codes.
+- `explanation` is a sentence that AI wrote. It is `null` without AI, for excluded books, and for other family members when
+  AI used the profile owner's private notes.
+- While `status` is `1`, results from the rules can already be present. AI may change them.
 - Results whose book or preferences have changed are left out, and so are purchased books.
 
 Returns:

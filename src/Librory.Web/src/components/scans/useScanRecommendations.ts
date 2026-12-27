@@ -13,7 +13,7 @@ export type ScanRecommendations = {
 
 /** The book data that recommendations depend on. Buying a book does not change it. */
 const bookVersion = (candidate: ScanCandidateResponse) =>
-  JSON.stringify([candidate.author, candidate.detectedLanguage, candidate.metadataSnapshot?.matches[0]])
+  JSON.stringify([candidate.author, candidate.detectedLanguage, candidate.metadataSnapshot?.matches[0] ?? candidate.displayTitle])
 
 type VersionedResult = { version: string | undefined; result: CandidateRecommendation }
 

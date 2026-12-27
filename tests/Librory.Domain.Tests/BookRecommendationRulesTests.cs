@@ -149,6 +149,75 @@ public sealed class BookRecommendationRulesTests
     }
 
     [Fact]
+    public void Ai_and_rules_share_the_score()
+    {
+        var result = Score(
+            new() { FavoriteAuthorsSpecified = true, FavoriteAuthors = ["Roald Dahl"] },
+            Book(["Roald Dahl"]),
+            Judge(fit: 0.95m));
+
+        Assert.Equal((0.8m, RecommendationStrength.Strong), (result.Score, result.Strength));
+        Assert.NotNull(result.Explanation);
+    }
+
+    [Theory]
+    [InlineData("Horror", "Horror", null)]
+    [InlineData("科幻", "Science Fiction", "Fiction")]
+    [InlineData("Myths/Legends", "Myths/Legends", null)]
+    public void Ai_can_find_an_excluded_genre_but_never_outweigh_it(string preference, string expected, string? category)
+    {
+        var result = Score(
+            new() { ExcludedGenresSpecified = true, ExcludedGenres = [preference] },
+            Book(categories: category is null ? [] : [category]),
+            Judge(genres: [preference], fit: 1m));
+
+        Assert.Equal((0.2m, RecommendationStrength.Weak), (result.Score, result.Strength));
+        Assert.Equal([new RecommendationReason(ExcludedGenre, expected)], result.Reasons);
+        Assert.Null(result.Explanation);
+    }
+
+    [Theory]
+    [InlineData(6, 9, 10, 14, AgeFit.TooOld)]
+    [InlineData(6, 9, 9, null, AgeFit.Fits)]
+    [InlineData(14, 18, 3, 7, AgeFit.TooYoung)]
+    [InlineData(30, null, 12, 18, AgeFit.Fits)]
+    [InlineData(6, 9, null, 5, AgeFit.TooYoung)]
+    [InlineData(null, null, 3, 7, AgeFit.Unknown)]
+    public void Ai_reading_ages_replace_the_category(int? minimum, int? maximum, int? youngest, int? oldest, AgeFit expected)
+    {
+        var result = Score(
+            new() { MinimumAgeSpecified = true, MinimumAge = minimum, MaximumAgeSpecified = true, MaximumAge = maximum },
+            Book(categories: ["Juvenile Fiction"]),
+            Judge(youngest: youngest, oldest: oldest, fit: 1m));
+
+        Assert.Equal(expected, result.AgeFit);
+        Assert.Equal(expected is AgeFit.TooOld or AgeFit.TooYoung, result.Strength != RecommendationStrength.Strong);
+    }
+
+    [Fact]
+    public void A_score_from_ai_alone_always_has_a_reason()
+    {
+        var result = Score(new() { MinimumAgeSpecified = true, MinimumAge = 6 }, Book(), Judge(fit: 0.9m));
+
+        Assert.Equal(0.9m, result.Score);
+        Assert.Empty(result.Reasons);
+        Assert.NotNull(result.Explanation);
+        Assert.Equal([new RecommendationReason(OverallPreferences)], result.WithoutExplanation().Reasons);
+    }
+
+    [Fact]
+    public void An_undecided_judgment_leaves_the_book_unscored()
+    {
+        var result = Score(new() { FavoriteGenresSpecified = true, FavoriteGenres = ["Fantasy"] }, Book(), Judge());
+
+        Assert.Null(result.Score);
+        Assert.Empty(result.Reasons);
+    }
+
+    private static BookJudgment Judge(string[]? genres = null, int? youngest = null, int? oldest = null, decimal? fit = null) =>
+        new(genres ?? [], [], youngest, oldest, fit, fit is null ? null : new RecommendationExplanation("Fits.", "合适。"));
+
+    [Fact]
     public void Notes_alone_are_not_a_scorable_preference()
     {
         var profile = CreateProfile(new() { PreferenceNotesSpecified = true, PreferenceNotes = "Likes dragons" });
@@ -161,8 +230,8 @@ public sealed class BookRecommendationRulesTests
     private static BookTraits Book(string[]? authors = null, string[]? categories = null) =>
         new(authors ?? [], categories ?? [], null);
 
-    private static BookRecommendation Score(RecommendationProfileChanges changes, BookTraits book) =>
-        BookRecommendationRules.Score(CreateProfile(changes), book);
+    private static BookRecommendation Score(RecommendationProfileChanges changes, BookTraits book, BookJudgment? judgment = null) =>
+        BookRecommendationRules.Score(CreateProfile(changes), book, judgment);
 
     private static RecommendationProfile CreateProfile(RecommendationProfileChanges changes)
     {
