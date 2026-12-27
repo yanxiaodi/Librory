@@ -11,7 +11,7 @@ public sealed class BookRecognitionJobProcessor
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private const int MaxFailureMessageLength = 2_000;
-    private const int BatchSize = 5;
+    private const int MaxJobsPerSweep = 5;
 
     private readonly LibroryDbContext _db;
     private readonly IBookRecognitionPipeline _pipeline;
@@ -27,89 +27,112 @@ public sealed class BookRecognitionJobProcessor
         _logger = logger;
     }
 
+    /// <summary>The longest one attempt may run. Keep it shorter than <see cref="BookRecognitionJob.LeaseDuration"/>.</summary>
+    public TimeSpan AttemptTimeout { get; set; } = BookRecognitionJob.LeaseDuration - TimeSpan.FromSeconds(30);
+
+    /// <summary>Runs waiting jobs, and jobs whose lease has expired because an earlier attempt stopped.</summary>
     public async Task<int> ProcessQueuedJobsAsync(CancellationToken cancellationToken)
     {
-        var queuedJobs = await ClaimQueuedJobsAsync(cancellationToken);
-
-        if (queuedJobs.Count == 0)
-        {
-            _logger.LogDebug("No queued book recognition jobs were available in this sweep.");
-            return 0;
-        }
-
-        _logger.LogInformation("Claimed {JobCount} queued book recognition job(s) for processing.", queuedJobs.Count);
-
         var processed = 0;
-        foreach (var job in queuedJobs)
+        for (var count = 0; count < MaxJobsPerSweep; count++)
         {
-            _logger.LogInformation(
-                "Processing book recognition job {JobId} for family {FamilyId} from {SourcePhotoPath}.",
-                job.Id,
-                job.FamilyId,
-                job.SourcePhotoPath);
-
-            job.MarkRunning(DateTimeOffset.UtcNow);
-            await _db.SaveChangesAsync(cancellationToken);
-
-            try
+            _db.ChangeTracker.Clear();
+            var job = await ClaimNextJobAsync(cancellationToken);
+            if (job is null)
             {
-                var result = await _pipeline.RecognizeAsync(job.SourcePhotoPath, job.Language, cancellationToken);
-                job.MarkSucceeded(JsonSerializer.Serialize(result, JsonOptions), DateTimeOffset.UtcNow);
-                _logger.LogInformation(
-                    "Book recognition job {JobId} succeeded with {CandidateCount} candidate(s) and {WarningCount} warning(s).",
-                    job.Id,
-                    result.Candidates.Count,
-                    result.Warnings.Count);
-            }
-            catch (Exception exception)
-            {
-                job.MarkFailed(CreateFailureMessage(exception), DateTimeOffset.UtcNow);
-                _logger.LogWarning(
-                    exception,
-                    "Book recognition job {JobId} failed for family {FamilyId}.",
-                    job.Id,
-                    job.FamilyId);
+                break;
             }
 
-            await _db.SaveChangesAsync(cancellationToken);
+            if (job.Status == BookRecognitionJobStatus.Failed)
+            {
+                _logger.LogError(
+                    "Book recognition job {JobId} failed after {AttemptCount} interrupted attempts.",
+                    job.Id,
+                    job.AttemptCount);
+                continue;
+            }
+
+            await RunAttemptAsync(job, cancellationToken);
             processed++;
         }
 
         return processed;
     }
 
-    private async Task<List<BookRecognitionJob>> ClaimQueuedJobsAsync(CancellationToken cancellationToken)
+    private async Task RunAttemptAsync(BookRecognitionJob job, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation(
+            "Processing book recognition job {JobId} for family {FamilyId} from {SourcePhotoPath}, attempt {AttemptCount}.",
+            job.Id,
+            job.FamilyId,
+            job.SourcePhotoPath,
+            job.AttemptCount);
+
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        attempt.CancelAfter(AttemptTimeout);
+
+        try
+        {
+            var result = await _pipeline.RecognizeAsync(job.SourcePhotoPath, job.Language, attempt.Token);
+            job.MarkSucceeded(JsonSerializer.Serialize(result, JsonOptions), DateTimeOffset.UtcNow);
+            _logger.LogInformation(
+                "Book recognition job {JobId} succeeded with {CandidateCount} candidate(s) and {WarningCount} warning(s).",
+                job.Id,
+                result.Candidates.Count,
+                result.Warnings.Count);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            job.ReturnToQueue(DateTimeOffset.UtcNow);
+            _logger.LogInformation("Book recognition job {JobId} was interrupted by shutdown and queued again.", job.Id);
+        }
+        catch (Exception exception)
+        {
+            var message = attempt.IsCancellationRequested ? "Recognition took too long." : CreateFailureMessage(exception);
+            job.MarkFailed(message, DateTimeOffset.UtcNow);
+            _logger.LogWarning(
+                exception,
+                "Book recognition job {JobId} failed for family {FamilyId}.",
+                job.Id,
+                job.FamilyId);
+        }
+
+        try
+        {
+            // Save the outcome even while the API is shutting down.
+            await _db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogInformation("Book recognition job {JobId} was taken over or deleted.", job.Id);
+        }
+    }
+
+    private async Task<BookRecognitionJob?> ClaimNextJobAsync(CancellationToken cancellationToken)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
 
-        var queuedJobs = await _db.BookRecognitionJobs
+        // Earlier jobs in the sweep can take minutes, so each claim needs the current time.
+        var now = DateTimeOffset.UtcNow;
+        var job = await _db.BookRecognitionJobs
             .FromSqlInterpolated($"""
                 SELECT * FROM librory.book_recognition_jobs
                 WHERE "Status" = {(int)BookRecognitionJobStatus.Queued}
+                   OR ("Status" = {(int)BookRecognitionJobStatus.Running} AND "LeaseExpiresAt" <= {now})
                 ORDER BY "CreatedAt"
-                LIMIT {BatchSize}
+                LIMIT 1
                 FOR UPDATE SKIP LOCKED
                 """)
-            .ToListAsync(cancellationToken);
-
-        if (queuedJobs.Count == 0)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (job is null)
         {
-            _logger.LogDebug("No queued book recognition jobs were found to claim.");
-            return queuedJobs;
+            return null;
         }
 
-        _logger.LogInformation("Claiming {JobCount} queued book recognition job(s) from the database.", queuedJobs.Count);
-
-        var now = DateTimeOffset.UtcNow;
-        foreach (var job in queuedJobs)
-        {
-            job.MarkRunning(now);
-        }
-
+        job.TryStartAttempt(now);
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        return queuedJobs;
+        return job;
     }
 
     private static string CreateFailureMessage(Exception exception)

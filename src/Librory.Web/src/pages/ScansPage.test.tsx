@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthSessionProvider } from '@/auth/AuthSessionContext'
@@ -616,6 +616,55 @@ describe('ScansPage', () => {
       '/api/book-recognition-jobs/job-resumed',
       expect.objectContaining({ credentials: 'include' }),
     )
+    expect(sessionStorage.getItem(PENDING_JOB_STORAGE_KEY)).toBeNull()
+  })
+
+  function stubPendingJobLookup(lookup: () => Response) {
+    vi.useFakeTimers()
+    sessionStorage.setItem(PENDING_JOB_STORAGE_KEY, JSON.stringify({ jobId: 'job-resumed', targetMemberId: 'member-1' }))
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      String(input) === '/api/family/current/members' ? new Response('[]', { status: 200 }) : lookup()))
+  }
+
+  it('keeps waiting for a job while the server restarts', async () => {
+    const answers = [
+      () => { throw new TypeError('Failed to fetch') },
+      () => new Response('', { status: 502 }),
+      () => new Response(JSON.stringify({
+        jobId: 'job-resumed', familyId: 'family-1', status: 3, sourcePhotoPath: 'shelf.jpg', candidates: [], warnings: [],
+        failureMessage: 'Recognition failed.', createdAt: '2026-08-03T00:00:00Z', updatedAt: '2026-08-03T00:00:05Z',
+      }), { status: 200 }),
+    ]
+    stubPendingJobLookup(() => answers.shift()!())
+
+    render(<ScansPage />)
+
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(screen.queryByText(/lookup failed/i)).toBeNull()
+    expect(sessionStorage.getItem(PENDING_JOB_STORAGE_KEY)).not.toBeNull()
+
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(screen.getByText(/the recognition job did not complete/i)).toBeVisible()
+    expect(sessionStorage.getItem(PENDING_JOB_STORAGE_KEY)).toBeNull()
+  })
+
+  it('stops waiting when the server stays unavailable, and keeps the job for a reload', async () => {
+    stubPendingJobLookup(() => new Response('', { status: 503 }))
+
+    render(<ScansPage />)
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000))
+    expect(screen.getByText(/lookup failed/i)).toBeVisible()
+    expect(sessionStorage.getItem(PENDING_JOB_STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('stops immediately and forgets a job that does not exist', async () => {
+    stubPendingJobLookup(() => new Response('', { status: 404 }))
+
+    render(<ScansPage />)
+
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByText(/lookup failed/i)).toBeVisible()
     expect(sessionStorage.getItem(PENDING_JOB_STORAGE_KEY)).toBeNull()
   })
 

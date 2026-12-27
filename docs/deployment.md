@@ -100,7 +100,7 @@ Minimum values to set locally:
 If you do not want to create an Azure OpenAI resource yet, you can still test the scan-session and intake flow by supplying
 candidates manually in API tests or by using the existing UI after recognition results are mocked.
 
-If a photo upload succeeds but the UI keeps polling and never shows completed results, check the API logs for the recognition job processor. A queued job should normally move to running, then either succeed with candidates or fail with a visible failure message.
+If a photo upload succeeds but the UI keeps polling and never shows completed results, check the API logs for the recognition job processor. A queued job should normally move to running, then either succeed with candidates or fail with a visible failure message. A job that was running when the API crashed stays in running for up to 3 minutes before it starts again.
 
 ## Redirect URIs
 

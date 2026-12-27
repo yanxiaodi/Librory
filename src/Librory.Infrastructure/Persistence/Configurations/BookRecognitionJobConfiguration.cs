@@ -16,6 +16,7 @@ internal sealed class BookRecognitionJobConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.SourcePhotoPath).HasMaxLength(400).IsRequired();
         builder.Property(x => x.Language).HasMaxLength(16);
         builder.Property(x => x.Status).IsRequired();
+        builder.Property(x => x.LeaseId).IsConcurrencyToken();
         builder.Property(x => x.ResultJson).HasColumnType("jsonb");
         builder.Property(x => x.FailureMessage).HasMaxLength(2_000);
         builder.Property(x => x.CreatedAt).IsRequired();
