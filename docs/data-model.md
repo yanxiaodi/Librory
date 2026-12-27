@@ -65,7 +65,8 @@ A review, note, or reading journal entry attached to a book.
 
 ### WishlistItem
 
-A book the user wants to find later.
+A book the family wants to find later. It can keep a snapshot of the chosen metadata match, and it is deleted when the book is
+bought.
 
 ### ScanSession
 

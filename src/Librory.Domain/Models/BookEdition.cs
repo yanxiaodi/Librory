@@ -72,7 +72,8 @@ public sealed class BookEdition
         CoverImageUrl = NormalizeCoverImageUrl(url);
     }
 
-    private static string? NormalizeCoverImageUrl(string? url)
+    /// <summary>Returns the https address of a Google Books cover, or null for any other address.</summary>
+    public static string? NormalizeCoverImageUrl(string? url)
     {
         if (!Uri.TryCreate(Normalize(url), UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)

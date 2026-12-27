@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { BookRecognitionResults } from '@/components/scans/BookRecognitionResults'
 import { useScanRecommendations } from '@/components/scans/useScanRecommendations'
+import { useScanWishlist } from '@/components/scans/useScanWishlist'
 import { ShelfCameraCapture } from '@/components/scans/ShelfCameraCapture'
 import { useAuthSession } from '@/auth/AuthSessionContext'
 import { useLanguage } from '@/i18n/languageContext'
@@ -244,6 +245,7 @@ export function ScansPage() {
   const [membersFailed, setMembersFailed] = React.useState(false)
   const [scanSession, setScanSession] = React.useState<ScanSessionResponse | null>(null)
   const recommendations = useScanRecommendations(scanSession)
+  const wishlist = useScanWishlist(scanSession)
   const [persistenceState, setPersistenceState] = React.useState<PersistenceState>('idle')
   const [reviewedCandidates, setReviewedCandidates] = React.useState<BookRecognitionJobResponse['candidates']>([])
   const [uploadError, setUploadError] = React.useState<ScanError | null>(null)
@@ -702,6 +704,7 @@ export function ScansPage() {
             members={allMembers}
             scanTargetMemberId={scanSession?.targetMemberId ?? selectedMemberId}
             recommendations={recommendations}
+            wishlist={wishlist}
             recommendationMemberName={scanSession?.targetMemberDisplayName}
             persistencePending={persistenceState === 'saving'}
             onMetadataMatchesChange={handleMetadataMatchesChange}

@@ -87,4 +87,55 @@ public class WishlistItemTests
         Assert.Equal("Edition must belong to a work before it can be added to the wishlist.", exception.Message);
         Assert.Empty(family.WishlistItems);
     }
+
+    [Theory]
+    [InlineData("Dune", "Frank Herbert", "DUNE!", "frank herbert", true)]
+    [InlineData("Dune", "Frank Herbert", "Dune", "Frank Herbert, Brian Herbert", true)]
+    [InlineData("Dune", "Frank Herbert", "Dune", null, true)]
+    [InlineData("Dune", null, "Dune", "Frank Herbert", true)]
+    [InlineData("Dune", "Frank Herbert", "Dune", "Someone Else", false)]
+    [InlineData("Dune", "Frank Herbert", "Dune Messiah", "Frank Herbert", false)]
+    [InlineData("《三体》", "刘慈欣", "三体", "刘慈欣", true)]
+    [InlineData("三体", "刘慈欣", "三体II", "刘慈欣", false)]
+    [InlineData("?!", null, "...", null, false)]
+    [InlineData("Matilda", "Dahl", "Matilda", "Roald Dahl", true)]
+    [InlineData("Emma", "JK Rowling", "Emma", "J. K. Rowling, Mary GrandPré", true)]
+    [InlineData("Emma", "Ann Lee", "Emma", "Joann Lee", false)]
+    [InlineData("Emma", "Li", "Emma", "Livingston", false)]
+    public void Is_same_book_compares_title_and_author(
+        string title,
+        string? author,
+        string otherTitle,
+        string? otherAuthor,
+        bool expected)
+    {
+        var item = Family.Create("Wish Family").AddWishlistItem(title, author);
+
+        Assert.Equal(expected, item.IsSameBook(otherTitle, otherAuthor));
+    }
+
+    [Fact]
+    public void Save_metadata_keeps_the_typed_author_when_the_match_has_none()
+    {
+        var item = Family.Create("Wish Family").AddWishlistItem("dune", "Frank Herbert");
+
+        item.SaveMetadata("Dune", null, "{}");
+
+        Assert.Equal("Dune", item.Title);
+        Assert.Equal("Frank Herbert", item.Author);
+        Assert.Equal("{}", item.MetadataJson);
+    }
+
+    [Fact]
+    public void Find_same_book_prefers_the_named_author_and_returns_nothing_when_unclear()
+    {
+        var family = Family.Create("Wish Family");
+        var unknown = family.AddWishlistItem("Selected Poems");
+        var first = family.AddWishlistItem("Selected Poems", "Author A");
+        family.AddWishlistItem("Selected Poems", "Author B");
+
+        Assert.Same(first, WishlistItem.FindSameBook(family.WishlistItems, "Selected Poems", "Author A"));
+        Assert.Null(WishlistItem.FindSameBook(family.WishlistItems, "Selected Poems", null));
+        Assert.Same(unknown, WishlistItem.FindSameBook([unknown], "Selected Poems", "Author C"));
+    }
 }

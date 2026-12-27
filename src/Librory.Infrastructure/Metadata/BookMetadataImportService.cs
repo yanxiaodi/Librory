@@ -51,7 +51,7 @@ public sealed class BookMetadataImportService : IBookMetadataImportService
             ApplyWorkMetadata(work, candidate, provenanceCapturedAt);
         }
 
-        var publicationYear = options.PublicationYear ?? ParsePublicationYear(candidate.PublishedDate);
+        var publicationYear = options.PublicationYear ?? candidate.GetPublicationYear();
         var format = Normalize(options.Format);
         var shouldCreateEdition = options.AllowProvisionalEdition
             || !string.IsNullOrWhiteSpace(isbn)
@@ -132,25 +132,6 @@ public sealed class BookMetadataImportService : IBookMetadataImportService
     private static string? SelectPreferredIsbn(BookMetadataCandidate candidate)
     {
         return Normalize(candidate.Isbn13) ?? Normalize(candidate.Isbn10);
-    }
-
-    private static int? ParsePublicationYear(string? publishedDate)
-    {
-        if (string.IsNullOrWhiteSpace(publishedDate))
-        {
-            return null;
-        }
-
-        var trimmed = publishedDate.Trim();
-        if (trimmed.Length < 4)
-        {
-            return null;
-        }
-
-        var yearText = trimmed[..4];
-        return int.TryParse(yearText, out var year) && year is >= 1000 and <= 9999
-            ? year
-            : null;
     }
 
     private static MetadataProvenance CreateProvenance(BookMetadataCandidate candidate, DateTimeOffset capturedAt)

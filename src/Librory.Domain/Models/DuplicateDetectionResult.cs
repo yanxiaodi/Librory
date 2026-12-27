@@ -40,7 +40,8 @@ public sealed class DuplicateDetectionResult
             }
         }
 
-        return builder.ToString();
+        // A title such as "?!" has no letters or digits, so it is compared as written.
+        return builder.Length > 0 ? builder.ToString() : title.Trim();
     }
 }
 

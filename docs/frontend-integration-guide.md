@@ -17,7 +17,7 @@ Ready for frontend integration:
 - Recommendation profile read and update
 - Scan session create, read, correct, resolve, and discard
 - Scan candidate metadata review, purchase, duplicate confirmation, and continuation
-- Wishlist list, create, and fetch
+- Wishlist list, create, fetch, remove, purchase, and scan matches
 - Book recognition job create and poll
 - Book recognition job result rendering in the scan flow
 
@@ -176,14 +176,22 @@ Recommended sequence:
 
 1. Load the wishlist with `GET /api/family/current/wishlist`.
 2. Page through results using `page` and `pageSize`.
-3. Create a wishlist item with `POST /api/family/current/wishlist`.
-4. Fetch an item by id with `GET /api/family/current/wishlist/{wishlistItemId}`.
+3. Add a book with `POST /api/family/current/wishlist`, using a match from the metadata search when there is one. `200` means that
+   the book was already listed.
+4. Remove an item with `DELETE /api/family/current/wishlist/{wishlistItemId}`.
+5. After buying the book, call `POST /api/family/current/wishlist/{wishlistItemId}/purchase`. Handle `409` in the same way as a scan
+   purchase.
+6. In scan results, load `GET /api/family/current/scan-sessions/{scanSessionId}/wishlist-matches`, and send the `wishlistItemId` with the
+   scan purchase so that the item is removed too.
 
 Endpoints:
 
 - `GET /api/family/current/wishlist`
 - `POST /api/family/current/wishlist`
 - `GET /api/family/current/wishlist/{wishlistItemId}`
+- `DELETE /api/family/current/wishlist/{wishlistItemId}`
+- `POST /api/family/current/wishlist/{wishlistItemId}/purchase`
+- `GET /api/family/current/scan-sessions/{scanSessionId}/wishlist-matches`
 
 Notes:
 

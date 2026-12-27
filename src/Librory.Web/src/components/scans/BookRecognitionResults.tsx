@@ -15,9 +15,15 @@ import {
   type ScanPurchaseResponse,
 } from '@/lib/scansApi'
 import type { FamilyMember } from '@/lib/familyApi'
+import { DuplicateResolution } from '@/lib/apiEnums'
+import { localDateTimeValue } from '@/lib/utils'
+import { addWishlistItem } from '@/lib/wishlistApi'
+import { DuplicateChoice } from '@/components/purchase/DuplicateChoice'
 import { CandidateFit } from './CandidateFit'
+import { CandidateWish } from './CandidateWish'
 import { RecommendationNotice } from './RecommendationNotice'
 import type { ScanRecommendations } from './useScanRecommendations'
+import type { ScanWishlist } from './useScanWishlist'
 
 interface BookRecognitionResultsProps {
   job: BookRecognitionJobResponse
@@ -29,6 +35,7 @@ interface BookRecognitionResultsProps {
   scanTargetMemberId?: string | null
   recommendations?: ScanRecommendations | null
   recommendationMemberName?: string
+  wishlist?: ScanWishlist
   persistencePending?: boolean
   onMetadataMatchesChange?: (candidateId: string, matches: BookMetadataCandidateResponse[]) => Promise<void>
   onPurchaseComplete?: (candidateId: string, response: ScanPurchaseResponse) => void
@@ -43,11 +50,6 @@ type PurchaseDisplayResponse = Omit<ScanPurchaseResponse, 'duplicateStatus' | 'i
 
 export function shouldApplyMetadataSearchState(currentRequestId: number | undefined, requestId: number): boolean {
   return currentRequestId === requestId
-}
-
-function localDateTimeValue(date = new Date()): string {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-  return local.toISOString().slice(0, 16)
 }
 
 function isSafeMetadataUrl(value: string | null): value is string {
@@ -71,6 +73,7 @@ export function BookRecognitionResults({
   scanTargetMemberId,
   recommendations,
   recommendationMemberName = '',
+  wishlist,
   persistencePending = false,
   onMetadataMatchesChange,
   onPurchaseComplete,
@@ -97,12 +100,15 @@ export function BookRecognitionResults({
   const [purchaseErrorByCandidateId, setPurchaseErrorByCandidateId] = React.useState<Record<string, CandidateError | null>>({})
   const [purchaseRequestIdByCandidateId, setPurchaseRequestIdByCandidateId] = React.useState<Record<string, string>>({})
   const [duplicateByCandidateId, setDuplicateByCandidateId] = React.useState<Record<string, DuplicateConfirmationResponse | undefined>>({})
-  const [duplicateChoiceByCandidateId, setDuplicateChoiceByCandidateId] = React.useState<Record<string, 1 | 2 | 3>>({})
+  const [duplicateChoiceByCandidateId, setDuplicateChoiceByCandidateId] = React.useState<Record<string, DuplicateResolution>>({})
   const [duplicateMatchIndexByCandidateId, setDuplicateMatchIndexByCandidateId] = React.useState<Record<string, number>>({})
   const [purchaseResponseByCandidateId, setPurchaseResponseByCandidateId] = React.useState<Record<string, PurchaseDisplayResponse | undefined>>({})
   const [versionByCandidateId, setVersionByCandidateId] = React.useState<Record<string, { isbn: string; format: string; publicationYear: string }>>({})
   const [versionStateByCandidateId, setVersionStateByCandidateId] = React.useState<Record<string, 'idle' | 'saving' | 'saved' | 'error'>>({})
   const [versionErrorByCandidateId, setVersionErrorByCandidateId] = React.useState<Record<string, CandidateError | null>>({})
+
+  // Books added to the wishlist from this screen. An entry applies only to the metadata match it was added with.
+  const [addedWishByCandidateId, setAddedWishByCandidateId] = React.useState<Record<string, { matchIndex: number; wishlistItemId: string; title: string } | undefined>>({})
 
   React.useEffect(() => {
     setSearchTextByCandidateId(current => {
@@ -159,6 +165,27 @@ export function BookRecognitionResults({
       ? undefined
       : recommendations?.byCandidateId.get(candidateId)
 
+  /** Returns the wishlist item for the book on screen. The server only compares the saved title and the first match. */
+  const getWish = (candidateId: string) => {
+    const added = addedWishByCandidateId[candidateId]
+    if (added && added.matchIndex === (selectedMatchByCandidateId[candidateId] ?? 0)) return added
+    return hasUnsavedTitleByCandidateId[candidateId] || hasOtherMatchSelected(candidateId) ? undefined : wishlist?.get(candidateId)
+  }
+
+  const addToWishlist = async (candidate: BookRecognitionJobResponse['candidates'][number]) => {
+    const { candidateId } = candidate
+    const matchIndex = selectedMatchByCandidateId[candidateId] ?? 0
+    const metadata = candidate.metadataMatches[matchIndex]
+    const { item } = await addWishlistItem(metadata ? { metadata } : {
+      title: (searchTextByCandidateId[candidateId] ?? candidate.displayTitle).trim(),
+      author: (manualAuthorByCandidateId[candidateId] ?? persistedCandidates.find(saved => saved.id === candidateId)?.author)?.trim() || undefined,
+    })
+    setAddedWishByCandidateId(current => ({
+      ...current,
+      [candidateId]: { matchIndex, wishlistItemId: item.wishlistItemId, title: item.title },
+    }))
+  }
+
   // Sorts once, so that books do not move while the person is editing or buying.
   const sortByBestMatch = () => {
     const score = (candidateId: string) => getRecommendation(candidateId)?.score ?? UNSCORED_SORT_VALUE
@@ -169,6 +196,7 @@ export function BookRecognitionResults({
     if (persistencePending) return
     metadataSearchRequestIdByCandidateId.current[candidateId] = (metadataSearchRequestIdByCandidateId.current[candidateId] ?? 0) + 1
     setSearchTextByCandidateId(current => ({ ...current, [candidateId]: value }))
+    setAddedWishByCandidateId(current => ({ ...current, [candidateId]: undefined }))
     setMetadataSearchRequiredByCandidateId(current => ({ ...current, [candidateId]: true }))
     setHasUnsavedTitleByCandidateId(current => ({ ...current, [candidateId]: true }))
     setPurchaseStateByCandidateId(current => ({ ...current, [candidateId]: 'idle' }))
@@ -216,6 +244,7 @@ export function BookRecognitionResults({
         candidate.candidateId === candidateId ? { ...candidate, displayTitle: title, metadataMatches: matches } : candidate,
       ))
       setSelectedMatchByCandidateId(current => ({ ...current, [candidateId]: 0 }))
+      setAddedWishByCandidateId(current => ({ ...current, [candidateId]: undefined }))
       setHasUnsavedTitleByCandidateId(current => ({ ...current, [candidateId]: false }))
       setMetadataSearchRequiredByCandidateId(current => ({ ...current, [candidateId]: false }))
       setPurchaseStateByCandidateId(current => ({ ...current, [candidateId]: 'idle' }))
@@ -274,6 +303,7 @@ export function BookRecognitionResults({
           ? new Date(purchaseTimeByCandidateId[candidate.candidateId]).toISOString()
           : new Date().toISOString(),
         intakeNotes: intakeNotesByCandidateId[candidate.candidateId] || undefined,
+        wishlistItemId: getWish(candidate.candidateId)?.wishlistItemId,
       })
       setPurchaseStateByCandidateId(current => ({ ...current, [candidate.candidateId]: 'purchased' }))
       setDuplicateByCandidateId(current => ({ ...current, [candidate.candidateId]: undefined }))
@@ -398,6 +428,17 @@ export function BookRecognitionResults({
                     <div className="mt-2 rounded-[var(--radius-md)] border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3 text-sm text-[var(--text-secondary)]">
                       <p className="font-medium text-[var(--text-primary)]">{t.results.possibleDuplicate}</p>
                       <p>{persisted.isAlreadyOwned ? t.results.duplicateOwned : t.results.duplicateHint}</p>
+                    </div>
+                  ) : null}
+                  {scanSessionId && purchaseState !== 'purchased' ? (
+                    <div className="mt-3">
+                      <CandidateWish
+                        key={`${candidate.displayTitle}-${selectedMatchIndex}`}
+                        wishTitle={getWish(candidate.candidateId)?.title}
+                        bookTitle={selectedMatch?.title ?? candidate.displayTitle}
+                        disabled={persistencePending || purchaseState === 'searching' || purchaseState === 'purchasing' || !(selectedMatch ?? candidate.displayTitle.trim())}
+                        onAdd={() => addToWishlist(candidate)}
+                      />
                     </div>
                   ) : null}
                   <label className="mt-3 grid gap-2 text-sm text-[var(--text-secondary)]" htmlFor={`search-text-${candidate.candidateId}`}>
@@ -568,35 +609,15 @@ export function BookRecognitionResults({
                         />
                       </label>
                       {duplicate ? (
-                        <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--accent)]/40 bg-[var(--accent)]/5 p-3 text-sm text-[var(--text-secondary)]">
-                          <p className="font-medium text-[var(--text-primary)]">{t.results.possibleDuplicate}</p>
-                          <p>{t.results.duplicateHint}</p>
-                          <label className="grid gap-2" htmlFor={`duplicate-match-${candidate.candidateId}`}>
-                            {t.results.matchingCopy}
-                            <select
-                              id={`duplicate-match-${candidate.candidateId}`}
-                              value={duplicateMatchIndexByCandidateId[candidate.candidateId] ?? 0}
-                              onChange={event => setDuplicateMatchIndexByCandidateId(current => ({ ...current, [candidate.candidateId]: Number(event.target.value) }))}
-                              className="h-11 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-[var(--text-primary)]"
-                            >
-                              {duplicate.matches.map((match, matchIndex) => (
-                                <option key={`${candidate.candidateId}-duplicate-${match.bookCopyId}`} value={matchIndex}>
-                                  {match.title}{match.format ? ` · ${match.format}` : ''}{match.publicationYear ? ` · ${match.publicationYear}` : ''}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <select
-                            aria-label={t.results.resolutionFor(candidate.displayTitle)}
-                            value={duplicateChoiceByCandidateId[candidate.candidateId] ?? 3}
-                            onChange={event => setDuplicateChoiceByCandidateId(current => ({ ...current, [candidate.candidateId]: Number(event.target.value) as 1 | 2 | 3 }))}
-                            className="h-11 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 text-[var(--text-primary)]"
-                          >
-                            <option value={1}>{t.results.sameEdition}</option>
-                            <option value={2}>{t.results.newEdition}</option>
-                            <option value={3}>{t.results.newWork}</option>
-                          </select>
-                        </div>
+                        <DuplicateChoice
+                          id={candidate.candidateId}
+                          title={candidate.displayTitle}
+                          duplicate={duplicate}
+                          matchIndex={duplicateMatchIndexByCandidateId[candidate.candidateId] ?? 0}
+                          onMatchIndexChange={index => setDuplicateMatchIndexByCandidateId(current => ({ ...current, [candidate.candidateId]: index }))}
+                          resolution={duplicateChoiceByCandidateId[candidate.candidateId] ?? DuplicateResolution.NewWork}
+                          onResolutionChange={resolution => setDuplicateChoiceByCandidateId(current => ({ ...current, [candidate.candidateId]: resolution }))}
+                        />
                       ) : null}
                       <Button type="button" onClick={() => void purchaseCandidate(candidate)} disabled={persistencePending || purchaseState === 'purchasing' || metadataSearchRequired}>
                         {purchaseState === 'purchasing' ? t.results.buying : duplicate ? t.results.buyDuplicate : t.results.buy}

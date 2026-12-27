@@ -13,7 +13,7 @@ For front-end integration planning, see the [Frontend Integration Guide](./front
 - Books: manual intake create, family library list and search, and book details
 - Family: home screen numbers
 - Recommendations: current member and per-member profile read and update, and scan recommendations
-- Wishlist: paged list, create, and fetch
+- Wishlist: paged list, create, fetch, remove, purchase, and scan matches
 - Recognition: async book recognition job create and fetch
 - Scan purchase: candidate metadata review, duplicate confirmation, and family-library copy creation
 
@@ -660,6 +660,7 @@ Request highlights:
 - `duplicateResolution` is `1 = existing edition`, `2 = same work/new edition`, or `3 = new work/edition`.
 - `duplicateStatus` must be `2 = ConfirmedDuplicate` when the server reports a duplicate. A no-duplicate result is automatically saved as `1 = ConfirmedUnique`.
 - Purchase time defaults to the current UTC time and optional store, price, condition, shelf location, and intake notes are accepted. Purchase location is not part of this endpoint.
+- `wishlistItemId` is optional. The wishlist item is removed together with the purchase. It is ignored when it no longer exists, belongs to another family, or is a different book from the saved edition.
 
 Behavior:
 
@@ -764,6 +765,8 @@ Response shape:
 Behavior:
 
 - Items are ordered by newest first.
+- Each item has `wishlistItemId`, `bookWorkId`, `bookEditionId`, `title`, `author`, `coverImageUrl`, `isbn`, `publicationYear`,
+  and `createdAt`. Cover, ISBN, and year come from the saved metadata and can be `null`.
 - The response includes the current page, the page size, and the total matching item count.
 - Use `page` and `pageSize` to page through large family wishlists without loading the full result set.
 
@@ -775,18 +778,23 @@ Returns:
 
 ### `POST /api/family/current/wishlist`
 
-Creates a wishlist item for the current family.
+Adds a book to the current family's wishlist.
 
 Behavior:
 
-- Accepts a title plus optional author, work, and edition references.
-- Returns validation errors for missing required fields.
+- Accepts `metadata`, a match from the metadata search, or a `title` with an optional `author`. The title and authors in
+  `metadata` replace the ones in the request.
+- Accepts optional work and edition references.
+- A book is already on the list when the titles match, ignoring case, spaces, and punctuation, and the authors do not
+  conflict. The existing item is returned, also for simultaneous requests, and an author, metadata, or links that it does not have yet are saved on it.
+- Titles and authors can have at most 300 characters.
 - Returns `400` when the requested work/edition combination is invalid.
 
 Returns:
 
-- `201 Created` with the persisted wishlist item.
-- `400 Bad Request` when the title is missing or the requested work/edition combination is invalid.
+- `201 Created` with the new wishlist item.
+- `200 OK` with the existing item when the book is already on the wishlist.
+- `400 Bad Request` when the title is missing, a field is invalid, or the requested work/edition combination is invalid.
 - `401 Unauthorized` when the caller is not signed in.
 - `404 Not Found` when the referenced work or edition does not exist.
 
@@ -799,6 +807,50 @@ Returns:
 - `200 OK` with the wishlist item payload.
 - `401 Unauthorized` when the caller is not signed in.
 - `404 Not Found` when the item does not exist for the current family.
+
+### `DELETE /api/family/current/wishlist/{wishlistItemId}`
+
+Removes an item from the wishlist.
+
+Returns:
+
+- `204 No Content` on success.
+- `401 Unauthorized` when the caller is not signed in.
+- `404 Not Found` when the item does not exist for the current family.
+
+### `POST /api/family/current/wishlist/{wishlistItemId}/purchase`
+
+Creates a copy in the family library and removes the wishlist item in one transaction.
+
+Behavior:
+
+- `ownerMemberId` is required and must belong to the current family. The signed-in member is saved as the purchaser.
+- `condition`, `purchaseStore`, `purchasePrice`, `shelfLocation`, `purchasedAt`, and `intakeNotes` are optional. `purchasedAt`
+  defaults to now.
+- Duplicates use the same `duplicateResolution`, `duplicateStatus`, `existingBookEditionId`, and `existingBookWorkId` fields as a
+  scan purchase.
+- Repeating a purchase that succeeded returns `404`, because the item is gone. It does not create a second copy.
+
+Returns:
+
+- `201 Created` with the book copy. `Location` points to the book copy.
+- `400 Bad Request` when a field is invalid.
+- `401 Unauthorized` when the caller is not signed in or is not active.
+- `404 Not Found` when the item or the owner does not exist for the current family.
+- `409 Conflict` with the matching copies when the family may already own the book. The item stays on the wishlist.
+- `503 Service Unavailable` when the database stayed busy. The request can be repeated.
+
+### `GET /api/family/current/scan-sessions/{scanSessionId}/wishlist-matches`
+
+Returns the scanned books that are on the wishlist and not bought yet, as a list of `candidateId`, `wishlistItemId`, and the
+item's `title`. It compares the first metadata match, or the recognized title when there is no match. A book that
+fits several items equally well is left out.
+
+Returns:
+
+- `200 OK` with the matches, or an empty list.
+- `401 Unauthorized` when the caller is not signed in.
+- `404 Not Found` when the scan session does not exist for the current family or has expired.
 
 ## Pending API Slices
 

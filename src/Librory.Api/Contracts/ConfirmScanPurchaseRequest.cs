@@ -21,4 +21,5 @@ public sealed record ConfirmScanPurchaseRequest(
     decimal? PurchasePrice = null,
     string? ShelfLocation = null,
     DateTimeOffset? PurchasedAt = null,
-    string? IntakeNotes = null);
+    string? IntakeNotes = null,
+    Guid? WishlistItemId = null);

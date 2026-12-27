@@ -5,4 +5,8 @@ public sealed record WishlistItemDto(
     Guid? BookWorkId,
     Guid? BookEditionId,
     string Title,
-    string? Author);
+    string? Author,
+    string? CoverImageUrl,
+    string? Isbn,
+    int? PublicationYear,
+    DateTimeOffset CreatedAt);
