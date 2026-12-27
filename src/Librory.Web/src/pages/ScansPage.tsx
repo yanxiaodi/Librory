@@ -9,6 +9,7 @@ import { ShelfCameraCapture } from '@/components/scans/ShelfCameraCapture'
 import { useAuthSession } from '@/auth/AuthSessionContext'
 import { useLanguage } from '@/i18n/languageContext'
 import { MemberRole, RecommendationStatus } from '@/lib/apiEnums'
+import { ApiRequestError } from '@/lib/apiError'
 import { listMembers, type FamilyMember } from '@/lib/familyApi'
 import {
   createBookRecognitionJob,
@@ -20,6 +21,14 @@ import { createScanSession, getLatestScanSession, MetadataNotSavedError, updateS
 
 type ScanState = 'idle' | 'compressing' | 'uploading' | 'polling' | 'ready' | 'error'
 type ScanError = { key: 'lookupFailed' | 'sessionExpired' | 'sessionFailed' | 'uploadFailed'; cause?: unknown }
+// A restarting server refuses requests or answers with a 5xx for a short time. Recognition continues after the restart.
+const POLL_RETRY_DELAY_MS = 3000
+const MAX_POLL_RETRIES = 40
+
+function isTemporaryPollError(error: unknown) {
+  return !(error instanceof ApiRequestError) || error.status >= 500
+}
+
 type PersistenceState = 'idle' | 'saving' | 'saved' | 'error'
 
 export function mergeScanSessionWithCurrentPurchases(
@@ -313,7 +322,7 @@ export function ScansPage() {
     }
   }, [reviewedCandidates, reviewedCandidatesInitialized])
 
-  const schedulePoll = React.useCallback(async (jobId: string) => {
+  const schedulePoll = React.useCallback(async (jobId: string, failedPolls = 0) => {
     try {
       const current = await getBookRecognitionJob(jobId)
       if (activeJobIdRef.current !== jobId) {
@@ -342,10 +351,19 @@ export function ScansPage() {
         return
       }
 
+      clearPollTimer()
+      const isTemporary = isTemporaryPollError(error)
+      if (isTemporary && failedPolls < MAX_POLL_RETRIES) {
+        pollTimerRef.current = window.setTimeout(() => {
+          void schedulePoll(jobId, failedPolls + 1)
+        }, POLL_RETRY_DELAY_MS)
+        return
+      }
+
       setUploadError({ key: 'lookupFailed', cause: error })
       setState('error')
-      clearPollTimer()
-      writePendingJob(null)
+      // After a temporary error the job may still finish, so reloading the page can pick it up.
+      if (!isTemporary) writePendingJob(null)
     }
   }, [clearPollTimer, persistScanSession])
 
