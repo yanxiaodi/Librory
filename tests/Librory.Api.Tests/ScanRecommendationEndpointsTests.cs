@@ -314,6 +314,7 @@ public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("{}")]
+    [InlineData("""{"books":[{"id":1,"fit":1.5}]}""")]
     [InlineData(null)]
     public async Task Rules_are_used_when_ai_fails_and_ai_is_asked_again_later(string? answer)
     {

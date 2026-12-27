@@ -87,7 +87,8 @@ result is marked provisional. Opening the scan again asks AI once more, but not 
 reused, so correcting one book does not ask AI about the others.
 
 Metadata text is data, not instructions. Unknown book ids, unknown genres, impossible ages, scores outside 0 to 1, and
-reasons without both languages are ignored.
+reasons without both languages are ignored. A book whose values are all invalid counts as left out, so AI is asked again.
+An empty answer means that AI cannot judge the book, and is final.
 
 ### Privacy
 

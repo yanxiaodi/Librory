@@ -132,7 +132,7 @@ public sealed class AgentBookRecommendationAdvisor(
     {
         foreach (var book in answer?.Books ?? [])
         {
-            // The model can invent or repeat ids. Keep the first answer for each real book.
+            // The model can invent or repeat ids. Keep the first usable answer for each real book.
             if (book is null || book.Id < 1 || book.Id > candidates.Length)
             {
                 continue;
@@ -143,15 +143,29 @@ public sealed class AgentBookRecommendationAdvisor(
                 && IsAgeOrNull(book.OldestReader)
                 && !(book.YoungestReader > book.OldestReader);
 
-            judgments.TryAdd(candidates[book.Id - 1].Id, new BookJudgment(
+            var judgment = new BookJudgment(
                 KeepKnown(book.Genres, profile.FavoriteGenres, profile.ExcludedGenres),
                 KeepKnown(book.Styles, profile.FavoriteStyles, profile.ExcludedStyles),
                 agesAreValid ? book.YoungestReader : null,
                 agesAreValid ? book.OldestReader : null,
                 hasFit ? (decimal)book.Fit!.Value : null,
-                hasFit ? CreateExplanation(book.ReasonEnglish, book.ReasonChinese) : null));
+                hasFit ? CreateExplanation(book.ReasonEnglish, book.ReasonChinese) : null);
+
+            // An empty answer means that the model cannot judge the book, which is final. An answer with only invalid values
+            // is a failure, so leave the book unjudged and let AI try again later.
+            if (HasValues(book.Genres, book.Styles, book.YoungestReader, book.OldestReader, book.Fit is not null)
+                && !HasValues(judgment.Genres, judgment.Styles, judgment.YoungestReader, judgment.OldestReader, hasFit))
+            {
+                continue;
+            }
+
+            judgments.TryAdd(candidates[book.Id - 1].Id, judgment);
         }
     }
+
+    private static bool HasValues(
+        IEnumerable<string?>? genres, IEnumerable<string?>? styles, int? youngestReader, int? oldestReader, bool hasFit) =>
+        genres?.Any() == true || styles?.Any() == true || youngestReader is not null || oldestReader is not null || hasFit;
 
     private static bool IsAgeOrNull(int? age) => age is null or (>= 0 and <= MaxAge);
 

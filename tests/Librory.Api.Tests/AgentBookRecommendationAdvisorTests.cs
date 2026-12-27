@@ -34,8 +34,33 @@ public sealed class AgentBookRecommendationAdvisorTests
     [InlineData("""{"id":1,"youngestReader":12,"oldestReader":6}""")]
     [InlineData("""{"id":1,"youngestReader":-1}""")]
     [InlineData("""{"id":1,"genres":["Horror",null],"styles":["Fantasy"]}""")]
-    [InlineData("""{"id":1},{"id":1,"fit":1},{"id":0,"fit":1},{"id":2,"fit":1},null""")]
-    public async Task Invalid_parts_of_an_answer_are_ignored(string books)
+    [InlineData("""{"id":0,"fit":1},{"id":3,"fit":1},null""")]
+    public async Task A_book_with_only_invalid_values_stays_unjudged(string books)
+    {
+        var advisor = CreateAdvisor((_, _) => Task.FromResult($$"""{"books":[{{books}},{"id":2,"fit":0.5}]}"""));
+        var candidates = CreateCandidates(2);
+
+        var judgments = await advisor.JudgeAsync(CreateProfile(), candidates, CancellationToken.None);
+
+        Assert.Equal(candidates[1].Id, Assert.Single(judgments).Key);
+    }
+
+    [Fact]
+    public async Task Valid_values_are_kept_without_the_invalid_ones()
+    {
+        var advisor = CreateAdvisor((_, _) => Task.FromResult(
+            """{"books":[{"id":1,"fit":2},{"id":1,"fit":1.5,"genres":["Fantasy","Horror"],"youngestReader":-1},{"id":1,"fit":1}]}"""));
+
+        var judgment = Assert.Single(await advisor.JudgeAsync(CreateProfile(), CreateCandidates(1), CancellationToken.None)).Value;
+
+        Assert.Equal(["Fantasy"], judgment.Genres);
+        Assert.Equal((null, null), (judgment.YoungestReader, judgment.Fit));
+    }
+
+    [Theory]
+    [InlineData("""{"id":1},{"id":1,"fit":1}""")]
+    [InlineData("""{"id":1,"genres":[],"styles":[],"fit":null,"reasonEnglish":"Unknown book."}""")]
+    public async Task An_answer_that_the_book_cannot_be_judged_is_final(string books)
     {
         var advisor = CreateAdvisor((_, _) => Task.FromResult($$"""{"books":[{{books}}]}"""));
 
