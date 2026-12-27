@@ -505,7 +505,7 @@ Behavior:
 
 - Creates the profile when it does not already exist.
 - Preserves existing values when fields are omitted.
-- An explicit `null` clears ages, lists, and `preferenceNotes`. For `profileVisibility`, `useInFamilyRecommendations`, and `usePrivateNotesInFamilyRecommendations`, `null` preserves the existing value.
+- An explicit `null` clears ages, lists, and `preferenceNotes`. For `profileVisibility`, `useInFamilyRecommendations`, and `sendPrivateNotesToAi`, `null` preserves the existing value.
 - Lets the domain continue enforcing age-range validation and preference normalization.
 
 Returns:
@@ -519,7 +519,7 @@ Returns:
 Returns the profile of an active family member.
 
 - Private profiles are visible only to their owner and to active admins; other callers get `403 Forbidden`.
-- `preferenceNotes` and `usePrivateNotesInFamilyRecommendations` are `null` unless the caller owns the profile.
+- `preferenceNotes` and `sendPrivateNotesToAi` are `null` unless the caller owns the profile.
 - Returns `404 Not Found` when the member is inactive or unknown, or has no profile.
 
 ### `PUT /api/family/current/members/{memberId}/recommendation-profile`
@@ -527,7 +527,7 @@ Returns the profile of an active family member.
 Creates or updates a member's profile, with the same body and update rules as the current-member endpoint.
 
 - Requires the profile owner or an active admin; other callers get `403 Forbidden`.
-- An admin who sends `preferenceNotes` or `usePrivateNotesInFamilyRecommendations` for someone else gets `403 Forbidden`.
+- An admin who sends `preferenceNotes` or `sendPrivateNotesToAi` for someone else gets `403 Forbidden`.
 
 ## Scan Sessions
 

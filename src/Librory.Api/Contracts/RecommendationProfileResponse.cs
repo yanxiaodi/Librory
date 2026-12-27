@@ -16,4 +16,4 @@ public sealed record RecommendationProfileResponse(
     string? PreferenceNotes,
     ProfileVisibility ProfileVisibility,
     bool UseInFamilyRecommendations,
-    bool? UsePrivateNotesInFamilyRecommendations = null);
+    bool? SendPrivateNotesToAi = null);

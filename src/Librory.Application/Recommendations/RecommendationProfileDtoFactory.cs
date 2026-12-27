@@ -22,6 +22,6 @@ public static class RecommendationProfileDtoFactory
             profile.PreferenceNotes,
             profile.ProfileVisibility,
             profile.UseInFamilyRecommendations,
-            profile.UsePrivateNotesInFamilyRecommendations);
+            profile.SendPrivateNotesToAi);
     }
 }

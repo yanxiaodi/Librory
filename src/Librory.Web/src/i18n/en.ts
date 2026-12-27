@@ -315,7 +315,7 @@ export const en = {
     visibleToFamily: 'Family',
     visibleToMember: 'Private',
     useInFamily: 'Use in family recommendations',
-    useNotesInFamily: 'Use private notes in recommendations (sent to AI, never shown to others)',
+    sendNotesToAi: 'Use private notes in recommendations (sent to AI, never shown to others)',
     save: 'Save preferences',
     saving: 'Saving…',
     saved: 'Preferences saved.',

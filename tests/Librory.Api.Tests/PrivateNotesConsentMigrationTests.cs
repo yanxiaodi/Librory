@@ -15,24 +15,22 @@ public sealed class PrivateNotesConsentMigrationTests
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var db = new LibroryDbContext(
             new DbContextOptionsBuilder<LibroryDbContext>().UseNpgsql(database.ConnectionString).Options);
-        await db.GetService<IMigrator>().MigrateAsync("20261227004230_AddWishlistItemMetadata");
+        await db.Database.MigrateAsync();
         var profile = RecommendationProfile.Create(Family.Create("Test").AddMember("Mia"));
-        profile.ApplyChanges(new()
-        {
-            PreferenceNotesSpecified = true,
-            PreferenceNotes = "Loves dragons",
-            UsePrivateNotesInFamilyRecommendationsSpecified = true,
-            UsePrivateNotesInFamilyRecommendations = true,
-        });
+        profile.ApplyChanges(new() { PreferenceNotesSpecified = true, PreferenceNotes = "Loves dragons" });
         db.Add(profile);
         await db.SaveChangesAsync();
-        db.ChangeTracker.Clear();
-        Assert.NotNull((await db.RecommendationProfiles.AsNoTracking().SingleAsync()).NotesForRecommendations);
+
+        // Go back to the schema of the earlier version, where the member had opted in.
+        await db.GetService<IMigrator>().MigrateAsync("20261227004230_AddWishlistItemMetadata");
+        await db.Database.ExecuteSqlRawAsync("""
+            UPDATE librory.recommendation_profiles SET "UsePrivateNotesInFamilyRecommendations" = TRUE;
+            """);
 
         await db.Database.MigrateAsync();
 
         var migrated = await db.RecommendationProfiles.AsNoTracking().SingleAsync();
-        Assert.Null(migrated.NotesForRecommendations);
+        Assert.False(migrated.SendPrivateNotesToAi);
         Assert.Equal("Loves dragons", migrated.PreferenceNotes);
     }
 }

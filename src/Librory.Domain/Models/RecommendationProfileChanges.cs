@@ -26,6 +26,6 @@ public sealed class RecommendationProfileChanges
     public ProfileVisibility ProfileVisibility { get; init; }
     public bool UseInFamilyRecommendationsSpecified { get; init; }
     public bool UseInFamilyRecommendations { get; init; }
-    public bool UsePrivateNotesInFamilyRecommendationsSpecified { get; init; }
-    public bool UsePrivateNotesInFamilyRecommendations { get; init; }
+    public bool SendPrivateNotesToAiSpecified { get; init; }
+    public bool SendPrivateNotesToAi { get; init; }
 }

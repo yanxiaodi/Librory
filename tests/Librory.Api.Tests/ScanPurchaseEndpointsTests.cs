@@ -1550,11 +1550,11 @@ public sealed class ScanPurchaseEndpointsTests
             "/api/family/current/recommendation-profile",
             new UpsertRecommendationProfileRequest(
                 preferenceNotes: "Private reading note",
-                usePrivateNotesInFamilyRecommendations: true));
+                sendPrivateNotesToAi: true));
         Assert.Equal(HttpStatusCode.OK, ownUpdate.StatusCode);
         var ownPayload = await ownUpdate.Content.ReadFromJsonAsync<RecommendationProfileResponse>();
         Assert.Equal("Private reading note", ownPayload!.PreferenceNotes);
-        Assert.True(ownPayload.UsePrivateNotesInFamilyRecommendations);
+        Assert.True(ownPayload.SendPrivateNotesToAi);
 
         var other = await LoginAsync(client, "Private Profile Family", "Another Member");
         var read = await client.GetAsync($"/api/family/current/members/{owner.MemberId}/recommendation-profile");
@@ -1562,7 +1562,7 @@ public sealed class ScanPurchaseEndpointsTests
         var hidden = await read.Content.ReadFromJsonAsync<RecommendationProfileResponse>();
         Assert.NotNull(hidden);
         Assert.Null(hidden!.PreferenceNotes);
-        Assert.Null(hidden.UsePrivateNotesInFamilyRecommendations);
+        Assert.Null(hidden.SendPrivateNotesToAi);
 
         var forbidden = await client.PutAsJsonAsync(
             $"/api/family/current/members/{owner.MemberId}/recommendation-profile",

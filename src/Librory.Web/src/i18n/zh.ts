@@ -315,7 +315,7 @@ export const zh: Messages = {
     visibleToFamily: '全家',
     visibleToMember: '仅自己',
     useInFamily: '用于家庭推荐',
-    useNotesInFamily: '推荐时参考我的私人备注（会发送给 AI，不会给其他人看）',
+    sendNotesToAi: '推荐时参考我的私人备注（会发送给 AI，不会给其他人看）',
     save: '保存偏好',
     saving: '正在保存…',
     saved: '偏好已保存。',

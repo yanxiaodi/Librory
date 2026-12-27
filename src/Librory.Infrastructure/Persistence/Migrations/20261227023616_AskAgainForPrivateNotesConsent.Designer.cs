@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Librory.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(LibroryDbContext))]
-    [Migration("20261227023405_ResetPrivateNotesConsent")]
-    partial class ResetPrivateNotesConsent
+    [Migration("20261227023616_AskAgainForPrivateNotesConsent")]
+    partial class AskAgainForPrivateNotesConsent
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -409,10 +409,10 @@ namespace Librory.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<bool>("UseInFamilyRecommendations")
+                    b.Property<bool>("SendPrivateNotesToAi")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("UsePrivateNotesInFamilyRecommendations")
+                    b.Property<bool>("UseInFamilyRecommendations")
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");

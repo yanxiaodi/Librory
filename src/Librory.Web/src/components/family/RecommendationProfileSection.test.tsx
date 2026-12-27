@@ -157,7 +157,7 @@ describe('RecommendationProfileSection', () => {
     const saveCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
     const payload = JSON.parse((saveCall?.[1] as RequestInit).body as string) as Record<string, unknown>
     expect(payload).not.toHaveProperty('preferenceNotes')
-    expect(payload).not.toHaveProperty('usePrivateNotesInFamilyRecommendations')
+    expect(payload).not.toHaveProperty('sendPrivateNotesToAi')
   })
 
   it('clears the previous member form while the next profile is loading', async () => {
@@ -261,7 +261,7 @@ describe('RecommendationProfileSection', () => {
     expect(notes).toHaveValue('Keep this value.')
     const saveCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse((saveCall?.[1] as RequestInit).body as string)).toMatchObject({
-      usePrivateNotesInFamilyRecommendations: true,
+      sendPrivateNotesToAi: true,
     })
   })
 })

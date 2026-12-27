@@ -35,12 +35,12 @@ export type RecommendationProfile = {
   preferenceNotes: string | null
   profileVisibility: ProfileVisibility
   useInFamilyRecommendations: boolean
-  usePrivateNotesInFamilyRecommendations: boolean | null
+  sendPrivateNotesToAi: boolean | null
 }
 
-export type RecommendationProfileUpdate = Omit<RecommendationProfile, 'memberId' | 'preferenceNotes' | 'usePrivateNotesInFamilyRecommendations'> & {
+export type RecommendationProfileUpdate = Omit<RecommendationProfile, 'memberId' | 'preferenceNotes' | 'sendPrivateNotesToAi'> & {
   preferenceNotes?: string | null
-  usePrivateNotesInFamilyRecommendations?: boolean | null
+  sendPrivateNotesToAi?: boolean | null
 }
 
 export type FamilyInvitation = {

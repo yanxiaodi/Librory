@@ -35,8 +35,8 @@ public sealed class CandidateRecommenderTests
         Assert.Equal(before, ai.CreateFingerprint(first));
         profile.ApplyChanges(new()
         {
-            UsePrivateNotesInFamilyRecommendationsSpecified = true,
-            UsePrivateNotesInFamilyRecommendations = true,
+            SendPrivateNotesToAiSpecified = true,
+            SendPrivateNotesToAi = true,
         });
         Assert.NotEqual(before, ai.CreateFingerprint(first));
     }

@@ -16,7 +16,7 @@ public sealed class RecommendationProfile
     public string? PreferenceNotes { get; private set; }
     public ProfileVisibility ProfileVisibility { get; private set; } = ProfileVisibility.Family;
     public bool UseInFamilyRecommendations { get; private set; } = true;
-    public bool UsePrivateNotesInFamilyRecommendations { get; private set; }
+    public bool SendPrivateNotesToAi { get; private set; }
     public Member Member { get; private set; } = null!;
 
     /// <summary>Whether the profile holds any preference that <see cref="BookRecommendationRules"/> can use.</summary>
@@ -32,7 +32,7 @@ public sealed class RecommendationProfile
         || PreferredBookLanguages.Count > 0;
 
     /// <summary>The private notes, when their owner allows recommendations to use them.</summary>
-    public string? NotesForRecommendations => UsePrivateNotesInFamilyRecommendations ? PreferenceNotes : null;
+    public string? NotesForRecommendations => SendPrivateNotesToAi ? PreferenceNotes : null;
 
     /// <summary>Whether a family member may get recommendations that are based on this profile.</summary>
     public bool CanBeUsedBy(Guid memberId) =>
@@ -94,9 +94,9 @@ public sealed class RecommendationProfile
 
         if (changes.ProfileVisibilitySpecified) ProfileVisibility = changes.ProfileVisibility;
         if (changes.UseInFamilyRecommendationsSpecified) UseInFamilyRecommendations = changes.UseInFamilyRecommendations;
-        if (changes.UsePrivateNotesInFamilyRecommendationsSpecified)
+        if (changes.SendPrivateNotesToAiSpecified)
         {
-            UsePrivateNotesInFamilyRecommendations = changes.UsePrivateNotesInFamilyRecommendations;
+            SendPrivateNotesToAi = changes.SendPrivateNotesToAi;
         }
     }
 

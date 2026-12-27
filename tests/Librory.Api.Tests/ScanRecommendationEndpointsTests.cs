@@ -284,7 +284,7 @@ public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
         using var otherClient = CreateClient();
         await LoginAsync(otherClient, "Admin");
         await LoginAsync(ownerClient, "Mia");
-        await SavePreferencesAsync(ownerClient, new { preferenceNotes = "Loves dragons", usePrivateNotesInFamilyRecommendations = true });
+        await SavePreferencesAsync(ownerClient, new { preferenceNotes = "Loves dragons", sendPrivateNotesToAi = true });
         _ai.Answer = Books("""{"id":1,"fit":0.9,"reasonEnglish":"It has dragons.","reasonChinese":"书里有龙。"}""");
         var session = await CreateSessionAsync(ownerClient, Candidate("Eragon"));
         await StartAsync(ownerClient, session);
@@ -297,10 +297,17 @@ public sealed class ScanRecommendationEndpointsTests : IAsyncLifetime
         Assert.Equal(RecommendationReasonCode.OverallPreferences, Assert.Single(other.Reasons).Code);
 
         // Withdrawing consent makes the result outdated at once, and notes alone no longer count.
-        await SavePreferencesAsync(ownerClient, new { usePrivateNotesInFamilyRecommendations = false });
+        await SavePreferencesAsync(ownerClient, new { sendPrivateNotesToAi = false });
         Assert.Equal(ScanRecommendationStatus.NoPreferences, (await GetAsync(ownerClient, session)).Status);
         await SavePreferencesAsync(ownerClient, new { favoriteGenres = new[] { "Fantasy" } });
         Assert.Empty((await GetAsync(ownerClient, session)).Results);
+
+        // A page from an earlier version sends the old field, whose label did not mention AI. That is not consent.
+        await SavePreferencesAsync(ownerClient, new { usePrivateNotesInFamilyRecommendations = true });
+        await StartAsync(ownerClient, session);
+        await RunJobsAsync();
+        Assert.Equal(2, _ai.Requests.Count);
+        Assert.DoesNotContain("Loves dragons", _ai.Requests[1]);
     }
 
     [Theory]
